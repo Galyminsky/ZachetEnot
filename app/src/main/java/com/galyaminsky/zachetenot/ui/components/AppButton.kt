@@ -16,8 +16,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.dp
 import com.galyaminsky.zachetenot.ui.theme.Disabled
+import com.galyaminsky.zachetenot.ui.theme.Dimens
 import com.galyaminsky.zachetenot.ui.theme.Primary
 import com.galyaminsky.zachetenot.ui.theme.Selected
 import com.galyaminsky.zachetenot.ui.theme.Surface
@@ -32,6 +32,7 @@ fun AppButton(
     modifier: Modifier = Modifier,
     style: AppButtonStyle = AppButtonStyle.Primary,
     enabled: Boolean = true,
+    height: androidx.compose.ui.unit.Dp = Dimens.ButtonHeight,
     @DrawableRes trailingIcon: Int? = null
 ) {
     val (containerColor, contentColor) = when (style) {
@@ -42,7 +43,7 @@ fun AppButton(
 
     Button(
         onClick = onClick,
-        modifier = modifier.height(56.dp),
+        modifier = modifier.height(height),
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
         colors = ButtonDefaults.buttonColors(
@@ -51,11 +52,11 @@ fun AppButton(
             disabledContainerColor = Disabled,
             disabledContentColor = TextDisabled
         ),
-        contentPadding = PaddingValues(horizontal = 20.dp),
+        contentPadding = PaddingValues(horizontal = Dimens.Space20),
         elevation = null
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.Space12),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(text = text, style = MaterialTheme.typography.labelLarge)
@@ -63,7 +64,7 @@ fun AppButton(
                 Icon(
                     painter = painterResource(it),
                     contentDescription = null,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(Dimens.Space20)
                 )
             }
         }
