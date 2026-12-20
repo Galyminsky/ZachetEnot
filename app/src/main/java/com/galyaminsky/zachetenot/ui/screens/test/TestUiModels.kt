@@ -25,7 +25,8 @@ data class TestScreenState(
     val answer: AnswerUi,
     val phase: AnswerPhase,
     val buttonText: String,
-    val caption: String
+    val caption: String,
+    val answerExplanation: String? = null
 )
 
 data class PrepUiState(

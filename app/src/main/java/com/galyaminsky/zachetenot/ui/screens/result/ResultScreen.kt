@@ -46,6 +46,10 @@ fun ResultScreen(state: ResultUiState, onReview: () -> Unit, onRetry: () -> Unit
                 Text(text = stringResource(R.string.variant_failed_badge), style = MaterialTheme.typography.labelSmall, color = Primary, modifier = Modifier.background(color = com.galyaminsky.zachetenot.ui.theme.Surface, MaterialTheme.shapes.medium).padding(Dimens.Space8))
                 Text(text = stringResource(R.string.variant_failed_title), style = MaterialTheme.typography.headlineLarge, color = TextPrimary)
                 Text(text = state.failedNote ?: state.message, style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
+                Text(text = state.correctText, style = MaterialTheme.typography.titleLarge, color = TextPrimary)
+                Text(text = state.percentText, style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
+                Text(text = state.completionText, style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
+                Text(text = state.timeLabel + ": " + state.timeValue, style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
             }
             Row(modifier = Modifier.fillMaxWidth().background(color = com.galyaminsky.zachetenot.ui.theme.Surface, MaterialTheme.shapes.large).padding(Dimens.Space16), horizontalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
                 Text(text = stringResource(R.string.variant_failed_unlimited), style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
@@ -68,6 +72,9 @@ fun ResultScreen(state: ResultUiState, onReview: () -> Unit, onRetry: () -> Unit
             Column(modifier = Modifier.fillMaxWidth().background(color = Selected, MaterialTheme.shapes.large).padding(Dimens.Space24), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
                 Text(text = state.correctText, style = MaterialTheme.typography.displayLarge, color = Primary)
                 Text(text = state.correctLabel, style = MaterialTheme.typography.bodyLarge, color = TextPrimary)
+                Text(text = state.percentText, style = MaterialTheme.typography.bodyLarge, color = Primary)
+                Text(text = state.completionText, style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
+                Text(text = state.timeLabel + ": " + state.timeValue, style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
                 Text(text = stringResource(R.string.variant_result_mastered), style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
             }
             if (reviewAvailable) AppButton(text = stringResource(R.string.variant_result_review), onClick = onReview, modifier = Modifier.fillMaxWidth())

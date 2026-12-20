@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import com.galyaminsky.zachetenot.R
 import com.galyaminsky.zachetenot.ui.components.AppButton
 import com.galyaminsky.zachetenot.ui.components.StepProgressBar
-import com.galyaminsky.zachetenot.ui.components.ChoiceOption
 import com.galyaminsky.zachetenot.ui.components.MatchingRow
 import com.galyaminsky.zachetenot.ui.components.SequenceItem
 import com.galyaminsky.zachetenot.ui.components.TaskCard
@@ -85,9 +84,9 @@ fun TestScreen(
                         Text(text = option, style = MaterialTheme.typography.titleLarge, color = TextPrimary)
                     }
                 }
-                else -> AnswerArea(state, onChoiceSelected, onTextChange, onPartClick, onPairClick)
+                else -> AnswerArea(state, onTextChange, onPartClick, onPairClick)
             }
-            Text(text = stringResource(when (state.answer) { is AnswerUi.TextInput -> R.string.variant_test_text_notice; is AnswerUi.Matching -> R.string.variant_test_matching_notice; is AnswerUi.Sequence -> R.string.variant_test_sequence_notice; else -> R.string.variant_test_notice }), style = MaterialTheme.typography.bodyLarge, color = TextSecondary, modifier = Modifier.fillMaxWidth().background(color = Selected, MaterialTheme.shapes.large).padding(Dimens.Space16))
+            Text(text = state.answerExplanation ?: stringResource(when (state.answer) { is AnswerUi.TextInput -> R.string.variant_test_text_notice; is AnswerUi.Matching -> R.string.variant_test_matching_notice; is AnswerUi.Sequence -> R.string.variant_test_sequence_notice; else -> R.string.variant_test_notice }), style = MaterialTheme.typography.bodyLarge, color = TextSecondary, modifier = Modifier.fillMaxWidth().background(color = Selected, MaterialTheme.shapes.large).padding(Dimens.Space16))
         }
         AppButton(text = if (state.phase == AnswerPhase.Locked) state.buttonText else stringResource(R.string.variant_test_confirm), onClick = onAction, enabled = state.phase != AnswerPhase.Empty, modifier = Modifier.fillMaxWidth().padding(horizontal = Dimens.ScreenHorizontalPadding, vertical = Dimens.Space16))
     }
@@ -96,18 +95,13 @@ fun TestScreen(
 @Composable
 private fun AnswerArea(
     state: TestScreenState,
-    onChoiceSelected: (Int) -> Unit,
     onTextChange: (String) -> Unit,
     onPartClick: (Int) -> Unit,
     onPairClick: (Int) -> Unit
 ) {
     val locked = state.phase == AnswerPhase.Locked
     when (val answer = state.answer) {
-        is AnswerUi.Choice -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            answer.options.forEachIndexed { index, option ->
-                ChoiceOption(text = option, selected = index == answer.selectedIndex, locked = locked, onClick = { onChoiceSelected(index) })
-            }
-        }
+        is AnswerUi.Choice -> Unit
         is AnswerUi.TextInput -> Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
             BasicTextField(value = answer.value, onValueChange = onTextChange, enabled = !locked, singleLine = true, textStyle = MaterialTheme.typography.titleLarge.copy(color = TextPrimary), cursorBrush = SolidColor(Primary), modifier = Modifier.fillMaxWidth().height(Dimens.Space48 + Dimens.Space12).background(color = Surface, MaterialTheme.shapes.large).border(width = Dimens.BorderWidth, color = Border, shape = MaterialTheme.shapes.large).padding(Dimens.Space16), decorationBox = { inner -> Box(contentAlignment = Alignment.CenterStart) { if (answer.value.isEmpty()) Text(text = answer.placeholder, style = MaterialTheme.typography.titleLarge, color = TextSecondary); inner() } })
             Text(text = answer.hint, style = MaterialTheme.typography.bodyLarge, color = TextSecondary, modifier = Modifier.fillMaxWidth().background(color = Selected, MaterialTheme.shapes.medium).padding(Dimens.Space12))

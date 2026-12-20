@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.galyaminsky.zachetenot.R
+import com.galyaminsky.zachetenot.domain.catalog.AppCatalog
 import com.galyaminsky.zachetenot.ui.components.AppNavigationBar
 import com.galyaminsky.zachetenot.ui.components.NavItem
 import com.galyaminsky.zachetenot.ui.components.VariantHeader
@@ -48,7 +49,7 @@ fun SubjectSelectionScreen(selectedSubjectId: String?, onSubjectSelected: (Strin
             VariantHeader(label = stringResource(R.string.screen_subject_label))
             Text(text = stringResource(R.string.subject_selection_title), style = MaterialTheme.typography.headlineLarge, color = TextPrimary)
             Text(text = stringResource(R.string.variant_subject_subtitle), style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
-            Row(modifier = Modifier.fillMaxWidth().background(color = Selected, shape = HeroShape22).clickable { onSubjectSelected("russian"); onContinue() }.padding(Dimens.Space16), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Row(modifier = Modifier.fillMaxWidth().background(color = Selected, shape = HeroShape22).clickable { onSubjectSelected(AppCatalog.DEFAULT_SUBJECT_ID); onContinue() }.padding(Dimens.Space16), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
                     Text(text = stringResource(R.string.variant_subject_available), style = MaterialTheme.typography.labelSmall, color = Primary)
                     Text(text = stringResource(R.string.subject_russian), style = MaterialTheme.typography.headlineMedium, color = TextPrimary)

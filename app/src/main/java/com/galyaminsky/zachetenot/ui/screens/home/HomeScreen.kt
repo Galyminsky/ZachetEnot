@@ -48,7 +48,7 @@ import com.galyaminsky.zachetenot.ui.theme.CardSymbol
 import com.galyaminsky.zachetenot.ui.theme.FactSymbol
 
 data class HomeSubjectUi(val id: String, val title: String, val subtitle: String, val available: Boolean, val selected: Boolean, val iconText: String? = null, @DrawableRes val icon: Int? = null)
-data class HomeUiState(val gradeLabel: String, val greeting: String, val programSummary: String, val ctaLabel: String, val subjects: List<HomeSubjectUi>, val passedCount: Int, val totalCount: Int, val percent: Int, val progressMessage: String)
+data class HomeUiState(val gradeLabel: String, val greeting: String, val programSummary: String, val ctaLabel: String, val subjects: List<HomeSubjectUi>, val passedCount: Int, val totalCount: Int, val percent: Int, val progressMessage: String, val nextTopicTitle: String? = null)
 
 @Composable
 fun HomeScreen(state: HomeUiState, onSettingsClick: () -> Unit, onProgramClick: () -> Unit, onSubjectClick: (String) -> Unit, onProgressClick: () -> Unit, modifier: Modifier = Modifier, onChangeGradeClick: () -> Unit = {}, onSubjectsClick: () -> Unit = onProgramClick, onNextTopicClick: () -> Unit = onProgramClick) {
@@ -60,8 +60,8 @@ fun HomeScreen(state: HomeUiState, onSettingsClick: () -> Unit, onProgramClick: 
             Text(text = stringResource(R.string.variant_home_subtitle), style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
             Row(modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.HomeHeroHeight).background(color = Selected, shape = HeroShape22).clickable(onClick = onNextTopicClick).padding(Dimens.Space16), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
-                    Text(text = stringResource(R.string.variant_home_context), style = MaterialTheme.typography.labelSmall, color = Primary)
-                    Text(text = stringResource(R.string.variant_home_hero), style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
+                    Text(text = state.gradeLabel, style = MaterialTheme.typography.labelSmall, color = Primary)
+                    Text(text = state.nextTopicTitle ?: stringResource(R.string.variant_home_hero), style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
                     Text(text = stringResource(R.string.variant_home_hero_note), style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
                 }
                 Image(painter = painterResource(R.drawable.figma_rocket), contentDescription = null, modifier = Modifier.size(width = Dimens.HeroIllustrationWidth, height = Dimens.HeroIllustrationHeight))
@@ -70,7 +70,7 @@ fun HomeScreen(state: HomeUiState, onSettingsClick: () -> Unit, onProgramClick: 
                 Text(text = stringResource(R.string.variant_sparkle), style = CardSymbol, color = Surface)
                 Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space4)) {
                     Text(text = stringResource(R.string.home_choose_subject), style = MaterialTheme.typography.titleLarge, color = Surface)
-                    Text(text = stringResource(R.string.variant_home_subject_note), style = MaterialTheme.typography.bodyLarge, color = Surface)
+                    Text(text = state.subjects.firstOrNull { it.selected }?.title ?: stringResource(R.string.variant_home_subject_note), style = MaterialTheme.typography.bodyLarge, color = Surface)
                 }
             }
             Row(modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.HomeFactHeight).background(color = InfoContainer, shape = CardShape20).padding(Dimens.Space16), horizontalArrangement = Arrangement.spacedBy(Dimens.Space8), verticalAlignment = Alignment.CenterVertically) {

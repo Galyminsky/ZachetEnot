@@ -104,6 +104,7 @@ class MainActivity : ComponentActivity() {
                 var timer by remember { mutableStateOf<TestTimer?>(null) }
                 var selectedOptionIndex by remember { mutableStateOf<Int?>(null) }
                 var answerPhase by remember { mutableStateOf(AnswerPhase.Empty) }
+                var answerExplanation by remember { mutableStateOf<String?>(null) }
                 var remainingMs by remember { mutableStateOf(TestConfig.TIME_LIMIT_MINUTES * 60_000L) }
                 var result by remember { mutableStateOf<TestResult?>(null) }
                 var contentLoadFailed by remember { mutableStateOf(false) }
@@ -158,9 +159,24 @@ class MainActivity : ComponentActivity() {
                 }
                 val subjectProgress = ProgressCalculator.calculate(content?.topics.orEmpty(), passedIds)
                 LaunchedEffect(showTest, timer, isForeground) {
-                    while (showTest && timer != null && isForeground) {
+                    while (showTest && timer != null && isForeground && session?.isFinished == false) {
                         remainingMs = timer!!.remainingMs()
                         if (timer!!.isExpired()) {
+                            val activeSession = session!!
+                            val firstUnanswered = activeSession.currentIndex + if (activeSession.isCurrentAnswered) 1 else 0
+                            activeSession.questions.drop(firstUnanswered).forEachIndexed { offset, question ->
+                                val rule = content?.ruleOf(question.ruleId)
+                                reviewMistakes = reviewMistakes + MistakeUi(
+                                    questionLabel = getString(R.string.variant_review_question, firstUnanswered + offset + 1),
+                                    questionText = question.text,
+                                    yourAnswerLabel = "",
+                                    yourAnswer = "",
+                                    correctLabel = "",
+                                    correctAnswer = "",
+                                    ruleTitle = rule?.title.orEmpty(),
+                                    ruleText = rule?.explanation.orEmpty()
+                                )
+                            }
                             result = session?.finish()
                             if (result?.passed == true) selectedTopicId?.let { id -> coroutineScope.launch { progressRepository.markPassed(id) } }
                             warningMinute = null
@@ -174,7 +190,7 @@ class MainActivity : ComponentActivity() {
                 }
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     if (contentLoadFailed || content?.questions?.isEmpty() == true) {
-                        StatusScreen(kind = StatusKind.NoContent, onBack = { finish() }, modifier = Modifier.padding(innerPadding))
+                        StatusScreen(kind = StatusKind.NoContent, onBack = { finish() }, modifier = Modifier.padding(innerPadding), backToTopics = false)
                     } else if (showReview && result != null) {
                         val currentResult = result!!
                         ReviewScreen(
@@ -207,8 +223,8 @@ class MainActivity : ComponentActivity() {
                                 correctText = stringResource(R.string.figma_count_slash, currentResult.correctCount, currentResult.totalCount),
                                 percentText = stringResource(R.string.percent_format, currentResult.percent),
                                 correctLabel = stringResource(R.string.figma_result_correct),
-                                completion = 1f,
-                                completionText = stringResource(R.string.figma_result_completion, currentResult.totalCount, currentResult.totalCount),
+                                completion = (session?.let { it.currentIndex + if (it.isCurrentAnswered) 1 else 0 } ?: 0).toFloat() / currentResult.totalCount,
+                                completionText = stringResource(R.string.figma_result_completion, session?.let { it.currentIndex + if (it.isCurrentAnswered) 1 else 0 } ?: 0, currentResult.totalCount),
                                 errorsValue = currentResult.incorrectCount.toString(),
                                 errorsLabel = stringResource(R.string.figma_result_errors),
                                 timeValue = stringResource(R.string.figma_time_format, ((TestConfig.TIME_LIMIT_MINUTES * 60_000L - remainingMs) / 60_000L).toInt(), (((TestConfig.TIME_LIMIT_MINUTES * 60_000L - remainingMs) / 1_000L) % 60).toInt()),
@@ -245,7 +261,8 @@ class MainActivity : ComponentActivity() {
                                 answer = AnswerUi.Choice(question.options.map { it.text }, selectedOptionIndex),
                                 phase = answerPhase,
                                 buttonText = stringResource(if (answerPhase == AnswerPhase.Locked) { if (currentSession.isLastQuestion) R.string.figma_test_finish else R.string.figma_test_next } else R.string.figma_test_answer),
-                                caption = stringResource(if (answerPhase == AnswerPhase.Locked) R.string.figma_test_locked else R.string.figma_test_empty)
+                                caption = stringResource(if (answerPhase == AnswerPhase.Locked) R.string.figma_test_locked else R.string.figma_test_empty),
+                                answerExplanation = answerExplanation
                             ),
                             onExit = { showExitConfirmation = true },
                             onAction = {
@@ -254,20 +271,22 @@ class MainActivity : ComponentActivity() {
                                     val correct = currentSession.submitAnswer(chosen.id)
                                     if (!correct) {
                                         val rule = content?.ruleOf(question.ruleId)
-                                        if (rule != null) reviewMistakes = reviewMistakes + MistakeUi(
+                                        answerExplanation = rule?.explanation
+                                        reviewMistakes = reviewMistakes + MistakeUi(
                                             questionLabel = getString(R.string.variant_review_question, currentSession.currentIndex + 1),
                                             questionText = question.text,
                                             yourAnswerLabel = getString(R.string.variant_review_rule),
                                             yourAnswer = chosen.text,
                                             correctLabel = getString(R.string.variant_review_rule),
-                                            correctAnswer = question.options.first { it.id == question.correctOptionId }.text,
-                                            ruleTitle = rule.title,
-                                            ruleText = rule.explanation
+                                            correctAnswer = "",
+                                            ruleTitle = rule?.title.orEmpty(),
+                                            ruleText = rule?.explanation.orEmpty()
                                         )
                                     }
                                     answerPhase = AnswerPhase.Locked
                                 } else if (answerPhase == AnswerPhase.Locked) {
                                     if (currentSession.isLastQuestion) {
+                                        remainingMs = timer?.remainingMs() ?: remainingMs
                                         result = currentSession.finish()
                                         if (result?.passed == true) selectedTopicId?.let { id -> coroutineScope.launch { progressRepository.markPassed(id) } }
                                         showTest = false; showResult = true
@@ -275,6 +294,7 @@ class MainActivity : ComponentActivity() {
                                         currentSession.moveToNext()
                                         selectedOptionIndex = null
                                         answerPhase = AnswerPhase.Empty
+                                        answerExplanation = null
                                     }
                                 }
                             },
@@ -313,6 +333,7 @@ class MainActivity : ComponentActivity() {
                                     remainingMs = TestConfig.TIME_LIMIT_MINUTES * 60_000L
                                     selectedOptionIndex = null
                                     answerPhase = AnswerPhase.Empty
+                                    answerExplanation = null
                                     reviewMistakes = emptyList()
                                     showPrep = false; showTest = true
                                 } else { showPrep = false; showNoContent = true }
@@ -325,7 +346,7 @@ class MainActivity : ComponentActivity() {
                             onSoundChanged = { soundEnabled = it },
                             onGradeClick = { showSettings = false; showHome = false },
                             onResetClick = { showResetConfirmation = true },
-                            onHome = { showSettings = false },
+                            onHome = { showSettings = false; showProgress = false; showSubjectSelection = false; showTopics = false; showHome = true },
                             onSubjects = { showSettings = false; showSubjectSelection = true },
                             onProgress = { showSettings = false; showProgress = true },
                             modifier = Modifier.padding(innerPadding),
@@ -342,7 +363,7 @@ class MainActivity : ComponentActivity() {
                                 availableCount = subjectProgress.topics.count { it.status == TopicStatus.AVAILABLE },
                                 lockedCount = subjectProgress.topics.count { it.status == TopicStatus.LOCKED }
                             ),
-                            onHome = { showProgress = false },
+                            onHome = { showProgress = false; showTopics = false; showSubjectSelection = false; showHome = true },
                             onSubjects = { showProgress = false; showSubjectSelection = true },
                             onTopics = { showProgress = false; showTopics = true },
                             modifier = Modifier.padding(innerPadding)
@@ -359,7 +380,13 @@ class MainActivity : ComponentActivity() {
                                 percent = subjectProgress.percent,
                                 progressMessage = stringResource(R.string.topics_progress_message)
                             ),
-                            onTopicClick = { selectedTopicId = it; showTopics = false; showPrep = true },
+                            onTopicClick = { topicId ->
+                                if (subjectProgress.topics.any { it.topic.id == topicId && it.status != TopicStatus.LOCKED }) {
+                                    selectedTopicId = topicId
+                                    showTopics = false
+                                    showPrep = true
+                                }
+                            },
                             onSettingsClick = { showTopics = false; showSettings = true },
                             modifier = Modifier.weight(1f)
                         )
@@ -422,7 +449,8 @@ class MainActivity : ComponentActivity() {
                                 passedCount = subjectProgress.passedCount,
                                 totalCount = subjectProgress.totalCount,
                                 percent = subjectProgress.percent,
-                                progressMessage = stringResource(R.string.subject_selection_footer)
+                                progressMessage = stringResource(R.string.subject_selection_footer),
+                                nextTopicTitle = subjectProgress.topics.firstOrNull { it.status == TopicStatus.AVAILABLE }?.topic?.title
                             ),
                             onSettingsClick = { showSettings = true },
                             onProgramClick = { showSubjectSelection = true },

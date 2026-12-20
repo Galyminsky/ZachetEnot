@@ -67,9 +67,12 @@ fun ReviewScreen(state: ReviewUiState, onBack: () -> Unit, onList: () -> Unit, m
         state.mistakes.forEach { mistake ->
             Column(modifier = Modifier.fillMaxWidth().background(color = Surface, MaterialTheme.shapes.large).padding(Dimens.Space16), verticalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
                 Text(text = mistake.questionLabel, style = MaterialTheme.typography.labelSmall, color = Primary)
-                Text(text = mistake.ruleTitle, style = MaterialTheme.typography.titleLarge, color = TextPrimary)
-                Text(text = stringResource(R.string.variant_review_rule), style = MaterialTheme.typography.titleLarge, color = Primary)
-                Text(text = mistake.ruleText, style = MaterialTheme.typography.bodyLarge, color = TextPrimary)
+                Text(text = mistake.questionText, style = MaterialTheme.typography.titleLarge, color = TextPrimary)
+                if (mistake.ruleText.isNotBlank()) {
+                    Text(text = mistake.ruleTitle, style = MaterialTheme.typography.titleLarge, color = TextPrimary)
+                    Text(text = stringResource(R.string.variant_review_rule), style = MaterialTheme.typography.titleLarge, color = Primary)
+                    Text(text = mistake.ruleText, style = MaterialTheme.typography.bodyLarge, color = TextPrimary)
+                }
             }
         }
         AppButton(text = stringResource(R.string.figma_result_topics), onClick = onList, modifier = Modifier.fillMaxWidth())

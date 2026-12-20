@@ -36,7 +36,7 @@ import com.galyaminsky.zachetenot.ui.theme.ZachetEnotTheme
 enum class StatusKind { Unavailable, NoContent }
 
 @Composable
-fun StatusScreen(kind: StatusKind, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun StatusScreen(kind: StatusKind, onBack: () -> Unit, modifier: Modifier = Modifier, backToTopics: Boolean = true) {
     val unavailable = kind == StatusKind.Unavailable
     Column(modifier = modifier.fillMaxSize().background(color = Background).padding(horizontal = Dimens.ScreenHorizontalPadding)) {
         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Dimens.Space16)) {
@@ -53,7 +53,7 @@ fun StatusScreen(kind: StatusKind, onBack: () -> Unit, modifier: Modifier = Modi
                 Text(text = stringResource(if (unavailable) R.string.status_unavailable_note else R.string.status_no_content_note), style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
             }
         }
-        AppButton(text = stringResource(if (unavailable) R.string.status_back else R.string.status_to_topics), onClick = onBack, modifier = Modifier.fillMaxWidth())
+        AppButton(text = stringResource(if (unavailable || !backToTopics) R.string.status_back else R.string.status_to_topics), onClick = onBack, modifier = Modifier.fillMaxWidth())
         Spacer(modifier = Modifier.padding(Dimens.Space8))
     }
 }

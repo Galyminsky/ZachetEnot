@@ -58,7 +58,7 @@ fun SettingsScreen(state: SettingsUiState, onSoundChanged: (Boolean) -> Unit, on
                 }
                 Image(painter = painterResource(R.drawable.figma_pencil), contentDescription = null)
             }
-            SettingTile(title = stringResource(R.string.figma_settings_sounds), note = stringResource(R.string.figma_settings_sounds_note), icon = R.drawable.ic_music, onClick = { if (soundAvailable) onSoundChanged(!state.soundEnabled) })
+            SettingTile(title = stringResource(R.string.figma_settings_sounds), note = stringResource(R.string.figma_settings_sounds_note), icon = R.drawable.ic_music, onClick = { onSoundChanged(!state.soundEnabled) }, enabled = soundAvailable)
             SettingTile(title = stringResource(R.string.figma_settings_grade), note = stringResource(R.string.figma_settings_grade_note, state.gradeLabel), badge = state.gradeLabel.firstOrNull()?.toString(), onClick = onGradeClick)
             SettingTile(title = stringResource(R.string.figma_settings_reset), note = stringResource(R.string.figma_settings_reset_note), icon = R.drawable.ic_reset, onClick = onResetClick, danger = true)
             Column(modifier = Modifier.fillMaxWidth().background(color = InfoContainer, MaterialTheme.shapes.large).padding(Dimens.Space16), verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
@@ -72,8 +72,8 @@ fun SettingsScreen(state: SettingsUiState, onSoundChanged: (Boolean) -> Unit, on
 }
 
 @Composable
-private fun SettingTile(title: String, note: String, onClick: () -> Unit, @DrawableRes icon: Int? = null, badge: String? = null, danger: Boolean = false) {
-    Row(modifier = Modifier.fillMaxWidth().background(color = if (danger) DangerContainer else Surface, MaterialTheme.shapes.large).clickable(onClick = onClick).padding(Dimens.Space16), horizontalArrangement = Arrangement.spacedBy(Dimens.Space12), verticalAlignment = Alignment.CenterVertically) {
+private fun SettingTile(title: String, note: String, onClick: () -> Unit, @DrawableRes icon: Int? = null, badge: String? = null, danger: Boolean = false, enabled: Boolean = true) {
+    Row(modifier = Modifier.fillMaxWidth().background(color = if (danger) DangerContainer else Surface, MaterialTheme.shapes.large).clickable(enabled = enabled, onClick = onClick).padding(Dimens.Space16), horizontalArrangement = Arrangement.spacedBy(Dimens.Space12), verticalAlignment = Alignment.CenterVertically) {
         Box(modifier = Modifier.size(Dimens.Space48).background(color = if (danger) DangerAction else Selected, MaterialTheme.shapes.medium), contentAlignment = Alignment.Center) {
             if (icon != null) Icon(painter = painterResource(icon), contentDescription = null, modifier = Modifier.size(Dimens.Space24), tint = if (danger) Surface else Primary)
             else if (badge != null) Text(text = badge, style = MaterialTheme.typography.titleLarge, color = Primary)
