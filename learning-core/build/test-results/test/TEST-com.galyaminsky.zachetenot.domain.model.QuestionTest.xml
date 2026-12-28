@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.galyaminsky.zachetenot.domain.model.QuestionTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-28T08:38:05.162Z" hostname="KOMPUTER" time="0.004">
+  <properties/>
+  <testcase name="question with one option throws" classname="com.galyaminsky.zachetenot.domain.model.QuestionTest" time="0.001"/>
+  <testcase name="question with duplicate option IDs throws" classname="com.galyaminsky.zachetenot.domain.model.QuestionTest" time="0.002"/>
+  <testcase name="question with unknown correct option ID throws" classname="com.galyaminsky.zachetenot.domain.model.QuestionTest" time="0.001"/>
+  <testcase name="valid question is created" classname="com.galyaminsky.zachetenot.domain.model.QuestionTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

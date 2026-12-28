@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.galyaminsky.zachetenot.domain.test.AnswerEvaluatorTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-28T08:38:05.192Z" hostname="KOMPUTER" time="0.038">
+  <properties/>
+  <testcase name="matching requires a complete bijection regardless of pair list order" classname="com.galyaminsky.zachetenot.domain.test.AnswerEvaluatorTest" time="0.02"/>
+  <testcase name="invalid format keys cannot become questions" classname="com.galyaminsky.zachetenot.domain.test.AnswerEvaluatorTest" time="0.006"/>
+  <testcase name="compound input requires every unique field and accepts listed alternatives" classname="com.galyaminsky.zachetenot.domain.test.AnswerEvaluatorTest" time="0.007"/>
+  <testcase name="sequence requires all IDs in the exact order" classname="com.galyaminsky.zachetenot.domain.test.AnswerEvaluatorTest" time="0.002"/>
+  <testcase name="text input trims only edge U plus 0020 and preserves exact symbols" classname="com.galyaminsky.zachetenot.domain.test.AnswerEvaluatorTest" time="0.001"/>
+  <testcase name="single choice compares exact IDs and rejects different formats" classname="com.galyaminsky.zachetenot.domain.test.AnswerEvaluatorTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

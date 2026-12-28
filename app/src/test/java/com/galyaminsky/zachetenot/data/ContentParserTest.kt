@@ -6,8 +6,11 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import com.galyaminsky.zachetenot.domain.model.Answer
+import com.galyaminsky.zachetenot.domain.model.QuestionTask
 import com.galyaminsky.zachetenot.domain.model.TestConfig
 import com.galyaminsky.zachetenot.domain.test.TestEngine
+import com.galyaminsky.zachetenot.domain.test.TestSession
 import kotlin.random.Random
 
 class ContentParserTest {
@@ -31,6 +34,11 @@ class ContentParserTest {
         assertEquals(1, result.topics.size)
         assertEquals(1, result.rules.size)
         assertEquals(1, result.questions.size)
+        val question = result.questions.single()
+        val confirmation = TestSession(listOf(question))
+            .submitAnswer(Answer.SingleChoice("a"))
+        assertEquals(1, confirmation.points)
+        assertEquals("Объяснение.", confirmation.explanation)
     }
 
     @Test
@@ -105,15 +113,16 @@ class ContentParserTest {
         val topicIds = result.topics.map { it.id }.toSet()
         val ruleIds = result.rules.map { it.id }.toSet()
         result.questions.forEach { question ->
+            val choice = question.task as QuestionTask.SingleChoice
             assertTrue(question.topicId in topicIds)
             assertTrue(question.ruleId in ruleIds)
             assertEquals(
-                question.options.size,
-                question.options.map { it.id }.distinct().size
+                choice.options.size,
+                choice.options.map { it.id }.distinct().size
             )
             assertEquals(
                 1,
-                question.options.count { it.id == question.correctOptionId }
+                choice.options.count { it.id == choice.correctOptionId }
             )
         }
 
@@ -146,10 +155,10 @@ class ContentParserTest {
         val content = ContentParser.parse(asset.readText())
         content.topics.forEach { topic ->
             val bank = content.questionsOf(topic.id)
-            assertTrue("${topic.id} has fewer than 15 questions", bank.size >= TestConfig.QUESTIONS_PER_TEST)
-            val session = TestEngine(Random(42)).startSession(bank)
-            assertEquals(TestConfig.QUESTIONS_PER_TEST, session.questions.size)
-            assertEquals(TestConfig.QUESTIONS_PER_TEST, session.questions.map { it.id }.toSet().size)
+            assertTrue("${topic.id} has fewer than 15 questions", bank.size >= TestConfig.LEGACY_QUESTIONS_PER_TEST)
+            val session = TestEngine(Random(42)).startLegacySession(bank)
+            assertEquals(TestConfig.LEGACY_QUESTIONS_PER_TEST, session.questions.size)
+            assertEquals(TestConfig.LEGACY_QUESTIONS_PER_TEST, session.questions.map { it.id }.toSet().size)
             assertTrue(session.questions.all { it.topicId == topic.id })
         }
     }

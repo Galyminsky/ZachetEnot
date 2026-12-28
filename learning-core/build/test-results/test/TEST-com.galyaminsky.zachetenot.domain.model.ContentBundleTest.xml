@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.galyaminsky.zachetenot.domain.model.ContentBundleTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-28T08:38:05.128Z" hostname="KOMPUTER" time="0.03">
+  <properties/>
+  <testcase name="ruleOf returns the rule with the requested ID" classname="com.galyaminsky.zachetenot.domain.model.ContentBundleTest" time="0.027"/>
+  <testcase name="ruleOf throws for an unknown ID" classname="com.galyaminsky.zachetenot.domain.model.ContentBundleTest" time="0.002"/>
+  <testcase name="questionsOf returns only questions for the requested topic" classname="com.galyaminsky.zachetenot.domain.model.ContentBundleTest" time="0.0"/>
+  <testcase name="questionsOf returns an empty list for an unknown topic" classname="com.galyaminsky.zachetenot.domain.model.ContentBundleTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

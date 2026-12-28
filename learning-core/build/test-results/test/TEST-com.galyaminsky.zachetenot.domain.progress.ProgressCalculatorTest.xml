@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.galyaminsky.zachetenot.domain.progress.ProgressCalculatorTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-28T08:38:05.175Z" hostname="KOMPUTER" time="0.011">
+  <properties/>
+  <testcase name="unknown passed topic IDs are ignored" classname="com.galyaminsky.zachetenot.domain.progress.ProgressCalculatorTest" time="0.005"/>
+  <testcase name="topics are sorted by order" classname="com.galyaminsky.zachetenot.domain.progress.ProgressCalculatorTest" time="0.001"/>
+  <testcase name="a passed third topic remains passed while the second is available" classname="com.galyaminsky.zachetenot.domain.progress.ProgressCalculatorTest" time="0.0"/>
+  <testcase name="passing the first topic unlocks the second only" classname="com.galyaminsky.zachetenot.domain.progress.ProgressCalculatorTest" time="0.0"/>
+  <testcase name="an already passed topic stays open" classname="com.galyaminsky.zachetenot.domain.progress.ProgressCalculatorTest" time="0.0"/>
+  <testcase name="no passed topics makes only the first topic available" classname="com.galyaminsky.zachetenot.domain.progress.ProgressCalculatorTest" time="0.001"/>
+  <testcase name="passing the second topic unlocks the third" classname="com.galyaminsky.zachetenot.domain.progress.ProgressCalculatorTest" time="0.0"/>
+  <testcase name="all passed topics produce one hundred percent" classname="com.galyaminsky.zachetenot.domain.progress.ProgressCalculatorTest" time="0.0"/>
+  <testcase name="empty topic list has zero percent" classname="com.galyaminsky.zachetenot.domain.progress.ProgressCalculatorTest" time="0.0"/>
+  <testcase name="one passed topic out of three produces thirty-three percent" classname="com.galyaminsky.zachetenot.domain.progress.ProgressCalculatorTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

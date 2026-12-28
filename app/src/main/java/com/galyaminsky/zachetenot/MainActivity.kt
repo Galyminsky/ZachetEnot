@@ -28,7 +28,9 @@ import com.galyaminsky.zachetenot.domain.catalog.AppCatalog
 import com.galyaminsky.zachetenot.data.AssetContentRepository
 import com.galyaminsky.zachetenot.data.DataStoreProgressRepository
 import com.galyaminsky.zachetenot.data.progressDataStore
+import com.galyaminsky.zachetenot.domain.model.Answer
 import com.galyaminsky.zachetenot.domain.model.ContentBundle
+import com.galyaminsky.zachetenot.domain.model.QuestionTask
 import com.galyaminsky.zachetenot.domain.model.TestConfig
 import com.galyaminsky.zachetenot.domain.model.TestResult
 import com.galyaminsky.zachetenot.domain.test.TestEngine
@@ -178,7 +180,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                             result = session?.finish()
-                            if (result?.passed == true) selectedTopicId?.let { id -> coroutineScope.launch { progressRepository.markPassed(id) } }
+                            if (result?.let(TestConfig::passesLegacyThreshold) == true) selectedTopicId?.let { id -> coroutineScope.launch { progressRepository.markPassed(id) } }
                             warningMinute = null
                             showExitConfirmation = false
                             showTimeUp = true
@@ -211,25 +213,27 @@ class MainActivity : ComponentActivity() {
                         )
                     } else if (showResult && result != null) {
                         val currentResult = result!!
+                        val passed = TestConfig.passesLegacyThreshold(currentResult)
+                        val errorCount = currentResult.incorrectCount + currentResult.unansweredCount
                         ResultScreen(
                             state = ResultUiState(
                                 contextLine = stringResource(R.string.figma_grade_subject, stringResource(R.string.subject_grade_chip), stringResource(R.string.subject_russian)),
                                 headerLabel = stringResource(R.string.figma_result_title),
                                 title = stringResource(R.string.figma_result_title),
                                 subtitle = content?.topics?.firstOrNull { it.id == selectedTopicId }?.title.orEmpty(),
-                                passed = currentResult.passed,
-                                verdictTitle = stringResource(if (currentResult.passed) R.string.figma_result_passed else R.string.figma_result_failed),
+                                passed = passed,
+                                verdictTitle = stringResource(if (passed) R.string.figma_result_passed else R.string.figma_result_failed),
                                 verdictNote = null,
                                 correctText = stringResource(R.string.figma_count_slash, currentResult.correctCount, currentResult.totalCount),
                                 percentText = stringResource(R.string.percent_format, currentResult.percent),
                                 correctLabel = stringResource(R.string.figma_result_correct),
                                 completion = (session?.let { it.currentIndex + if (it.isCurrentAnswered) 1 else 0 } ?: 0).toFloat() / currentResult.totalCount,
                                 completionText = stringResource(R.string.figma_result_completion, session?.let { it.currentIndex + if (it.isCurrentAnswered) 1 else 0 } ?: 0, currentResult.totalCount),
-                                errorsValue = currentResult.incorrectCount.toString(),
+                                errorsValue = errorCount.toString(),
                                 errorsLabel = stringResource(R.string.figma_result_errors),
                                 timeValue = stringResource(R.string.figma_time_format, ((TestConfig.TIME_LIMIT_MINUTES * 60_000L - remainingMs) / 60_000L).toInt(), (((TestConfig.TIME_LIMIT_MINUTES * 60_000L - remainingMs) / 1_000L) % 60).toInt()),
                                 timeLabel = stringResource(R.string.figma_result_time),
-                                message = stringResource(if (currentResult.passed) R.string.figma_result_passed_message else R.string.figma_result_failed_message),
+                                message = stringResource(if (passed) R.string.figma_result_passed_message else R.string.figma_result_failed_message),
                                 reviewButton = stringResource(R.string.figma_result_review),
                                 retryButton = stringResource(R.string.figma_result_retry),
                                 listButton = stringResource(R.string.figma_result_topics),
@@ -239,13 +243,14 @@ class MainActivity : ComponentActivity() {
                             onRetry = { showResult = false; showPrep = true },
                             onList = { showResult = false; showTopics = true },
                             modifier = Modifier.padding(innerPadding),
-                            reviewAvailable = reviewMistakes.size == currentResult.incorrectCount,
+                            reviewAvailable = reviewMistakes.size == errorCount,
                             onHome = { showResult = false; showHome = true },
                             onProgress = { showResult = false; showProgress = true }
                         )
                     } else if (showTest && session != null) {
                         val currentSession = session!!
                         val question = currentSession.currentQuestion
+                        val choice = question.task as QuestionTask.SingleChoice
                         TestScreen(
                             state = TestScreenState(
                                 header = TestHeaderUi(
@@ -258,7 +263,7 @@ class MainActivity : ComponentActivity() {
                                 ),
                                 taskLabel = stringResource(R.string.figma_test_label),
                                 taskText = question.text,
-                                answer = AnswerUi.Choice(question.options.map { it.text }, selectedOptionIndex),
+                                answer = AnswerUi.Choice(choice.options.map { it.text }, selectedOptionIndex),
                                 phase = answerPhase,
                                 buttonText = stringResource(if (answerPhase == AnswerPhase.Locked) { if (currentSession.isLastQuestion) R.string.figma_test_finish else R.string.figma_test_next } else R.string.figma_test_answer),
                                 caption = stringResource(if (answerPhase == AnswerPhase.Locked) R.string.figma_test_locked else R.string.figma_test_empty),
@@ -267,11 +272,11 @@ class MainActivity : ComponentActivity() {
                             onExit = { showExitConfirmation = true },
                             onAction = {
                                 if (answerPhase == AnswerPhase.Filled) {
-                                    val chosen = question.options[selectedOptionIndex!!]
-                                    val correct = currentSession.submitAnswer(chosen.id)
-                                    if (!correct) {
+                                    val chosen = choice.options[selectedOptionIndex!!]
+                                    val confirmation = currentSession.submitAnswer(Answer.SingleChoice(chosen.id))
+                                    if (!confirmation.isCorrect) {
                                         val rule = content?.ruleOf(question.ruleId)
-                                        answerExplanation = rule?.explanation
+                                        answerExplanation = confirmation.explanation
                                         reviewMistakes = reviewMistakes + MistakeUi(
                                             questionLabel = getString(R.string.variant_review_question, currentSession.currentIndex + 1),
                                             questionText = question.text,
@@ -287,8 +292,9 @@ class MainActivity : ComponentActivity() {
                                 } else if (answerPhase == AnswerPhase.Locked) {
                                     if (currentSession.isLastQuestion) {
                                         remainingMs = timer?.remainingMs() ?: remainingMs
-                                        result = currentSession.finish()
-                                        if (result?.passed == true) selectedTopicId?.let { id -> coroutineScope.launch { progressRepository.markPassed(id) } }
+                                        val completed = currentSession.finish()
+                                        result = completed
+                                        if (TestConfig.passesLegacyThreshold(completed)) selectedTopicId?.let { id -> coroutineScope.launch { progressRepository.markPassed(id) } }
                                         showTest = false; showResult = true
                                     } else {
                                         currentSession.moveToNext()
@@ -327,8 +333,8 @@ class MainActivity : ComponentActivity() {
                             onProgress = { showPrep = false; showProgress = true },
                             onStart = {
                                 val bank = content?.questionsOf(selectedTopicId.orEmpty()).orEmpty()
-                                if (bank.size >= TestConfig.QUESTIONS_PER_TEST) {
-                                    session = TestEngine().startSession(bank)
+                                if (bank.size >= TestConfig.LEGACY_QUESTIONS_PER_TEST) {
+                                    session = TestEngine().startLegacySession(bank)
                                     timer = TestTimer(SystemTimeSource()).also { it.start() }
                                     remainingMs = TestConfig.TIME_LIMIT_MINUTES * 60_000L
                                     selectedOptionIndex = null
