@@ -8,7 +8,7 @@ import com.galyaminsky.zachetenot.ui.theme.ZachetEnotTheme
 @Composable
 private fun SelectedClassPreview() {
     ZachetEnotTheme {
-        ClassSelectionScreen(selectedGrade = 3, onGradeSelected = {}, onContinue = {})
+        ClassSelectionScreen(selectedGrade = 3, onGradeSelected = {})
     }
 }
 
@@ -16,6 +16,6 @@ private fun SelectedClassPreview() {
 @Composable
 private fun UnselectedClassPreview() {
     ZachetEnotTheme {
-        ClassSelectionScreen(selectedGrade = null, onGradeSelected = {}, onContinue = {})
+        ClassSelectionScreen(selectedGrade = null, onGradeSelected = {})
     }
 }

@@ -3,5 +3,5 @@
 import com.galyaminsky.zachetenot.domain.model.ContentBundle
 
 interface ContentRepository {
-    suspend fun loadContent(): ContentBundle
+    suspend fun loadContent(grade: Int): ContentBundle
 }

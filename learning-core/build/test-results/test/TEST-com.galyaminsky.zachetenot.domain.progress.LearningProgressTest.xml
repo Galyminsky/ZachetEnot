@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.galyaminsky.zachetenot.domain.progress.LearningProgressTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-28T13:10:07.889Z" hostname="KOMPUTER" time="0.019">
+  <properties/>
+  <testcase name="totalsAccuracyAndCoverageAreComputedFromSeparateCounts" classname="com.galyaminsky.zachetenot.domain.progress.LearningProgressTest" time="0.018"/>
+  <testcase name="aNewRevisionIsUnseenAndResetPreventsStaleWrites" classname="com.galyaminsky.zachetenot.domain.progress.LearningProgressTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

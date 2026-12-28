@@ -55,11 +55,9 @@ fun ClassCard(
     modifier: Modifier = Modifier
 ) {
     val shape = MaterialTheme.shapes.large
-    val gradeColor = when (grade) { 1 -> GradeOne; 2 -> GradeTwo; 4 -> com.galyaminsky.zachetenot.ui.theme.Success; else -> Primary }
     val backgroundColor = if (state == SelectionState.Selected) Selected else Surface
     val borderColor = if (state == SelectionState.Selected) Primary else Border
     val borderWidth = if (state == SelectionState.Selected) Dimens.BorderWidthSelected else Dimens.BorderWidth
-    val textColor = if (state == SelectionState.Locked) TextDisabled else TextPrimary
 
     Box(
         modifier = modifier
@@ -69,7 +67,6 @@ fun ClassCard(
             .border(width = borderWidth, color = borderColor, shape = shape)
             .selectable(
                 selected = state == SelectionState.Selected,
-                enabled = state != SelectionState.Locked,
                 role = Role.RadioButton,
                 onClick = onClick
             )
@@ -80,11 +77,13 @@ fun ClassCard(
             verticalAlignment = Alignment.Top
         ) {
             Column {
-                Text(text = grade.toString(), style = ClassNumber, color = if (state == SelectionState.Locked) TextDisabled else Primary)
-                Text(text = stringResource(R.string.grade_label), style = MaterialTheme.typography.titleSmall, color = textColor)
+                Text(text = grade.toString(), style = ClassNumber, color = Primary)
+                Text(text = stringResource(R.string.grade_label), style = MaterialTheme.typography.titleSmall, color = TextPrimary)
             }
-            if (state != SelectionState.Default) Box(modifier = Modifier.size(Dimens.ClassStatusSize).background(color = if (state == SelectionState.Selected) Primary else Surface, shape = CapsuleShape).border(width = Dimens.BorderWidthSelected, color = if (state == SelectionState.Selected) Primary else Border, shape = CapsuleShape), contentAlignment = Alignment.Center) {
-                Icon(painter = painterResource(if (state == SelectionState.Selected) R.drawable.ic_check_small else R.drawable.ic_lock_small), contentDescription = null, modifier = Modifier.size(Dimens.ClassStatusIconSize), tint = if (state == SelectionState.Selected) Surface else TextDisabled)
+            if (state == SelectionState.Selected) Box(modifier = Modifier.size(Dimens.ClassStatusSize)
+                .background(color = Primary, shape = CapsuleShape), contentAlignment = Alignment.Center) {
+                Icon(painter = painterResource(R.drawable.ic_check_small), contentDescription = null,
+                    modifier = Modifier.size(Dimens.ClassStatusIconSize), tint = Surface)
             }
         }
         Box(modifier = Modifier.align(Alignment.BottomEnd).padding(end = Dimens.ClassIllustrationEnd, bottom = Dimens.ClassIllustrationBottom).size(width = Dimens.ClassIllustrationSlotWidth, height = Dimens.ClassIllustrationSlotHeight).clipToBounds()) {

@@ -21,7 +21,9 @@ import com.galyaminsky.zachetenot.ui.theme.TextPrimary
 @Composable
 fun TaskCard(label: String, text: String, modifier: Modifier = Modifier) {
     val shape = MaterialTheme.shapes.large
-    Column(modifier.fillMaxWidth().clip(shape).background(Surface).border(Dimens.BorderWidth, Border, shape).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(modifier = modifier.fillMaxWidth().clip(shape).background(color = Surface)
+        .border(width = Dimens.BorderWidth, color = Border, shape = shape).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(text = label, style = MaterialTheme.typography.labelMedium, color = Primary)
         Text(text = text, style = MaterialTheme.typography.titleLarge, color = TextPrimary)
     }

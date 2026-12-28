@@ -14,27 +14,24 @@ import androidx.compose.ui.unit.dp
 import com.galyaminsky.zachetenot.R
 import com.galyaminsky.zachetenot.ui.theme.Border
 import com.galyaminsky.zachetenot.ui.theme.CapsuleShape
-import com.galyaminsky.zachetenot.ui.theme.Disabled
 import com.galyaminsky.zachetenot.ui.theme.Primary
 import com.galyaminsky.zachetenot.ui.theme.Surface
-import com.galyaminsky.zachetenot.ui.theme.TextDisabled
 
-enum class SelectionState { Default, Selected, Locked }
+enum class SelectionState { Default, Selected }
 
 @Composable
 fun SelectionIndicator(state: SelectionState, modifier: Modifier = Modifier) {
     val backgroundColor = when (state) {
         SelectionState.Default -> Surface
         SelectionState.Selected -> Primary
-        SelectionState.Locked -> Disabled
     }
 
     Box(
         modifier = modifier
             .size(26.dp)
             .clip(CapsuleShape)
-            .background(backgroundColor)
-            .then(if (state == SelectionState.Default) Modifier.border(2.dp, Border, CapsuleShape) else Modifier),
+            .background(color = backgroundColor)
+            .then(if (state == SelectionState.Default) Modifier.border(width = 2.dp, color = Border, shape = CapsuleShape) else Modifier),
         contentAlignment = Alignment.Center
     ) {
         when (state) {
@@ -43,12 +40,6 @@ fun SelectionIndicator(state: SelectionState, modifier: Modifier = Modifier) {
                 painter = painterResource(R.drawable.ic_check_small),
                 contentDescription = null,
                 tint = Surface,
-                modifier = Modifier.size(15.dp)
-            )
-            SelectionState.Locked -> Icon(
-                painter = painterResource(R.drawable.ic_lock_small),
-                contentDescription = null,
-                tint = TextDisabled,
                 modifier = Modifier.size(15.dp)
             )
         }

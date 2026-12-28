@@ -1,10 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.galyaminsky.zachetenot.domain.catalog.AppCatalogTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-28T08:38:05.073Z" hostname="KOMPUTER" time="0.047">
+<testsuite name="com.galyaminsky.zachetenot.domain.catalog.AppCatalogTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-28T13:10:07.684Z" hostname="KOMPUTER" time="0.081">
   <properties/>
-  <testcase name="default grade exists and is available" classname="com.galyaminsky.zachetenot.domain.catalog.AppCatalogTest" time="0.025"/>
-  <testcase name="subjects have unique IDs and only russian is available" classname="com.galyaminsky.zachetenot.domain.catalog.AppCatalogTest" time="0.007"/>
-  <testcase name="default subject exists and is available" classname="com.galyaminsky.zachetenot.domain.catalog.AppCatalogTest" time="0.0"/>
-  <testcase name="grades have unique numbers and only grade three is available" classname="com.galyaminsky.zachetenot.domain.catalog.AppCatalogTest" time="0.01"/>
+  <testcase name="offersAllFourClasses" classname="com.galyaminsky.zachetenot.domain.catalog.AppCatalogTest" time="0.062"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

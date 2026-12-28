@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
@@ -33,16 +34,17 @@ import com.galyaminsky.zachetenot.ui.theme.TextPrimary
 @Composable
 fun SequenceItem(text: String, position: Int?, locked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier = modifier.fillMaxWidth().height(56.dp).clip(MaterialTheme.shapes.medium)
-            .background(if (position != null) Selected else Surface)
-            .border(if (position != null) Dimens.BorderWidthSelected else Dimens.BorderWidth, if (position != null) Primary else Border, MaterialTheme.shapes.medium)
+        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp).clip(MaterialTheme.shapes.medium)
+            .background(color = if (position != null) Selected else Surface)
+            .border(width = if (position != null) Dimens.BorderWidthSelected else Dimens.BorderWidth,
+                color = if (position != null) Primary else Border, shape = MaterialTheme.shapes.medium)
             .clickable(enabled = !locked, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = Dimens.Space16, vertical = Dimens.Space8),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (position == null) {
-            Box(Modifier.width(12.dp).height(2.dp).background(Primary))
+            Box(modifier = Modifier.width(12.dp).height(2.dp).background(color = Primary))
         } else {
             Text(text = position.toString(), style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp, lineHeight = 18.sp), color = Primary)
         }

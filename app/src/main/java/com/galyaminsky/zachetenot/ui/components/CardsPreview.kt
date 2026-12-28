@@ -28,12 +28,9 @@ private fun CardsPreview() {
                 ClassCard(3, SelectionState.Selected, R.drawable.illustration_school, {}, Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ClassCard(1, SelectionState.Locked, R.drawable.illustration_locked, {}, Modifier.weight(1f))
-                ClassCard(2, SelectionState.Locked, R.drawable.illustration_locked_2, {}, Modifier.weight(1f))
+                ClassCard(1, SelectionState.Default, R.drawable.illustration_school, {}, Modifier.weight(1f))
+                ClassCard(2, SelectionState.Default, R.drawable.illustration_school, {}, Modifier.weight(1f))
             }
-            SubjectCard("Русский язык", "Начнём с языка и слов", SelectionState.Selected, {}, iconText = "Aa")
-            SubjectCard("Русский язык", "Начнём с языка и слов", SelectionState.Default, {}, iconText = "Aa")
-            SubjectCard("Математика", "Скоро появится", SelectionState.Locked, {}, icon = R.drawable.ic_calculator)
         }
     }
 }

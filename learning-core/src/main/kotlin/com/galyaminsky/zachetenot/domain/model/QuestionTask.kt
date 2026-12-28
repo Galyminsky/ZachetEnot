@@ -44,6 +44,25 @@ sealed interface QuestionTask {
     }
 }
 
+fun QuestionTask.correctAnswer(): Answer = when (this) {
+    is QuestionTask.SingleChoice -> Answer.SingleChoice(correctOptionId)
+    is QuestionTask.TextInput -> Answer.TextInput(fields.map { FieldAnswer(it.id, it.acceptedAnswers.first()) })
+    is QuestionTask.Matching -> Answer.Matching(pairs)
+    is QuestionTask.Sequence -> Answer.Sequence(orderIds)
+}
+
+fun QuestionTask.isComplete(answer: Answer?): Boolean = when (this) {
+    is QuestionTask.SingleChoice -> answer is Answer.SingleChoice && options.any { it.id == answer.optionId }
+    is QuestionTask.TextInput -> answer is Answer.TextInput && answer.fields.size == fields.size &&
+        answer.fields.map { it.fieldId }.toSet() == fields.map { it.id }.toSet() &&
+        answer.fields.all { it.value.trim(' ').isNotEmpty() }
+    is QuestionTask.Matching -> answer is Answer.Matching && answer.pairs.size == left.size &&
+        answer.pairs.map { it.leftId }.toSet() == left.map { it.id }.toSet() &&
+        answer.pairs.map { it.rightId }.toSet() == right.map { it.id }.toSet()
+    is QuestionTask.Sequence -> answer is Answer.Sequence && answer.orderIds.size == items.size &&
+        answer.orderIds.toSet() == items.map { it.id }.toSet()
+}
+
 data class TextField(val id: String, val label: String, val acceptedAnswers: List<String>) {
     init {
         require(id.isNotBlank() && label.isNotBlank() && acceptedAnswers.isNotEmpty())

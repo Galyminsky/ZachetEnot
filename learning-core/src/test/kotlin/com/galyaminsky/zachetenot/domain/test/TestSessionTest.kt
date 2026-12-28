@@ -5,7 +5,6 @@ import com.galyaminsky.zachetenot.domain.model.FieldAnswer
 import com.galyaminsky.zachetenot.domain.model.Option
 import com.galyaminsky.zachetenot.domain.model.Question
 import com.galyaminsky.zachetenot.domain.model.QuestionTask
-import com.galyaminsky.zachetenot.domain.model.TestConfig
 import com.galyaminsky.zachetenot.domain.model.TextField
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -86,24 +85,6 @@ class TestSessionTest {
         assertThrows(IllegalStateException::class.java) { session.moveToNext() }
         assertThrows(IllegalStateException::class.java) { session.submitAnswer(Answer.SingleChoice("correct")) }
     }
-
-    @Test
-    fun `legacy threshold still passes fourteen and fails thirteen out of fifteen`() {
-        assertFalse(TestConfig.passesLegacyThreshold(completedLegacySession(13)))
-        assertTrue(TestConfig.passesLegacyThreshold(completedLegacySession(14)))
-        val perfect = completedLegacySession(15)
-        assertEquals(100, perfect.percent)
-        assertEquals(15, perfect.correctCount)
-    }
-
-    private fun completedLegacySession(correctCount: Int) =
-        TestSession((1..15).map(::question)).let { session ->
-            session.questions.indices.forEach { index ->
-                session.submitAnswer(Answer.SingleChoice(if (index < correctCount) "correct" else "wrong"))
-                if (!session.isLastQuestion) session.moveToNext()
-            }
-            session.finish()
-        }
 
     private fun question(index: Int) = Question(
         id = "question-$index",

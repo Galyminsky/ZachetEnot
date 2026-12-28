@@ -36,8 +36,8 @@ data class MistakeUi(
 fun MistakeCard(mistake: MistakeUi, modifier: Modifier = Modifier) {
     val shape = MaterialTheme.shapes.large
     Column(
-        modifier.fillMaxWidth().clip(shape).background(Surface)
-            .border(Dimens.BorderWidth, Border, shape).padding(24.dp),
+        modifier = modifier.fillMaxWidth().clip(shape).background(color = Surface)
+            .border(width = Dimens.BorderWidth, color = Border, shape = shape).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(text = mistake.questionLabel, style = MaterialTheme.typography.labelMedium, color = Primary)
@@ -50,7 +50,8 @@ fun MistakeCard(mistake: MistakeUi, modifier: Modifier = Modifier) {
             Text(text = mistake.correctLabel, style = MaterialTheme.typography.labelMedium, color = Primary)
             Text(text = mistake.correctAnswer, style = MaterialTheme.typography.bodyLarge, color = TextPrimary)
         }
-        Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(Background).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+            .background(color = Background).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(text = mistake.ruleTitle, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = Primary)
             Text(text = mistake.ruleText, style = MaterialTheme.typography.bodyLarge, color = TextPrimary)
         }

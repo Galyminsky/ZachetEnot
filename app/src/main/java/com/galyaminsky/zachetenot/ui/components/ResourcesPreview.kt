@@ -103,7 +103,6 @@ private fun ResourcesPreview() {
                 Text(text = "Иллюстрации 104×88", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
                     Image(painterResource(R.drawable.illustration_school), contentDescription = null, modifier = Modifier.size(104.dp, 88.dp))
-                    Image(painterResource(R.drawable.illustration_locked), contentDescription = null, modifier = Modifier.size(104.dp, 88.dp))
                 }
             }
 

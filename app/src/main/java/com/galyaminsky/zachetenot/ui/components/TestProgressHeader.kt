@@ -21,16 +21,16 @@ import com.galyaminsky.zachetenot.ui.theme.TextSecondary
 
 @Composable
 fun TestProgressHeader(contextLine: String, title: String, questionNumber: Int, total: Int, answered: Int, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth()) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Text(text = contextLine, style = MaterialTheme.typography.labelMedium, color = TextSecondary)
-        Spacer(Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         Text(text = title, style = MaterialTheme.typography.titleLarge, color = TextPrimary)
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Spacer(modifier = Modifier.height(12.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(text = stringResource(R.string.question_n_of, questionNumber, total), style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp), color = TextPrimary)
             Text(text = stringResource(R.string.answered_n_of, answered, total), style = MaterialTheme.typography.labelMedium, color = TextSecondary)
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         StepProgressBar(progress = answered.toFloat() / total, fillColor = Primary)
     }
 }

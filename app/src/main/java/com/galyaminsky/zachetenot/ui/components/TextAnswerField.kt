@@ -55,7 +55,7 @@ fun TextAnswerField(
             modifier = Modifier.fillMaxWidth()
                 .height(56.dp)
                 .clip(MaterialTheme.shapes.medium)
-                .background(Surface)
+                .background(color = Surface)
                 .border(
                     width = if (emphasized) Dimens.BorderWidthSelected else Dimens.BorderWidth,
                     color = if (emphasized) Primary else Border,
@@ -73,7 +73,7 @@ fun TextAnswerField(
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = TextPrimary),
                 cursorBrush = SolidColor(Primary),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done, autoCorrectEnabled = false),
                 decorationBox = { inner ->
                     Box(contentAlignment = Alignment.CenterStart) {
                         if (value.isEmpty()) {
@@ -87,6 +87,8 @@ fun TextAnswerField(
                 Icon(painter = painterResource(R.drawable.ic_lock), contentDescription = null, modifier = Modifier.size(18.dp), tint = Primary)
             }
         }
-        Text(text = hint, style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+        if (hint.isNotEmpty()) {
+            Text(text = hint, style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+        }
     }
 }

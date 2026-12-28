@@ -1,74 +1,186 @@
-﻿package com.galyaminsky.zachetenot.data
+package com.galyaminsky.zachetenot.data
 
 import com.galyaminsky.zachetenot.domain.model.ContentBundle
+import com.galyaminsky.zachetenot.domain.model.ContentPackageMetadata
+import com.galyaminsky.zachetenot.domain.model.Direction
+import com.galyaminsky.zachetenot.domain.model.EvidenceRef
+import com.galyaminsky.zachetenot.domain.model.MatchedPair
 import com.galyaminsky.zachetenot.domain.model.Option
 import com.galyaminsky.zachetenot.domain.model.Question
 import com.galyaminsky.zachetenot.domain.model.QuestionTask
 import com.galyaminsky.zachetenot.domain.model.Rule
+import com.galyaminsky.zachetenot.domain.model.TextField
 import com.galyaminsky.zachetenot.domain.model.Topic
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 object ContentParser {
-    private val jsonFormat = Json
+    private val questionFields = setOf(
+        "id", "version", "topicId", "ruleId", "direction", "skillId", "skillVersion",
+        "difficulty", "format", "text", "stimulus", "explanation", "evidenceRefs", "decisionId"
+    )
 
-    fun parse(json: String): ContentBundle {
-        val dto = jsonFormat.decodeFromString<ContentBundleDto>(json)
-        val topics = dto.topics.map { Topic(it.id, it.title, it.order, description = it.description) }
-        val rules = dto.rules.map { Rule(it.id, it.title, it.explanation) }
-        val rulesById = rules.associateBy { it.id }
-        require(rulesById.size == rules.size) { "Rule IDs must be unique" }
-        val questions = dto.questions.map { question ->
-            val rule = requireNotNull(rulesById[question.ruleId]) { "Unknown rule ID: ${question.ruleId}" }
-            Question(
-                id = question.id,
-                topicId = question.topicId,
-                ruleId = question.ruleId,
-                text = question.text,
-                task = QuestionTask.SingleChoice(
-                    options = question.options.map { Option(it.id, it.text) },
-                    correctOptionId = question.correctOptionId
-                ),
-                grade = 3,
-                explanation = rule.explanation
-            )
-        }
+    fun parse(json: String, expectedGrade: Int): ContentBundle {
+        require(expectedGrade in 1..4) { "Expected class from 1 to 4: $expectedGrade" }
+        val root = StrictJson.parse(json).asObject("Package")
+        root.requireFields("contractVersion", "packageId", "grade", "scoringPolicyVersion",
+            "manifestId", "topics", "rules", "questions")
+        val contract = root.string("contractVersion")
+        require(contract == "2.0.0") { "Unsupported contractVersion: $contract" }
+        val policy = root.string("scoringPolicyVersion")
+        require(policy == "CF-2.0.0") { "Unsupported scoringPolicyVersion: $policy" }
+        val grade = root.int("grade")
+        require(grade == expectedGrade) { "Package class $grade does not match requested class $expectedGrade" }
+        val metadata = ContentPackageMetadata(
+            contractVersion = contract,
+            packageId = root.nonBlank("packageId"),
+            grade = grade,
+            scoringPolicyVersion = policy,
+            manifestId = root.nonBlank("manifestId")
+        )
 
-        val topicIds = topics.map { it.id }.toSet()
-        require(topicIds.size == topics.size) { "Topic IDs must be unique" }
-        require(questions.map { it.id }.toSet().size == questions.size) {
-            "Question IDs must be unique"
+        val topics = root.readObjects("topics") {
+            requireFields("id", "title", "order", "description")
+            Topic(nonBlank("id"), nonBlank("title"), int("order"), string("description"))
         }
-        questions.forEach { question ->
-            require(question.topicId in topicIds) { "Unknown topic ID: ${question.topicId}" }
+        val rules = root.readObjects("rules") {
+            requireFields("id", "title", "explanation")
+            Rule(nonBlank("id"), nonBlank("title"), nonBlank("explanation"))
         }
+        val topicIds = uniqueIds("topic", topics.map { it.id })
+        val ruleIds = uniqueIds("rule", rules.map { it.id })
+        val questions = root.readObjects("questions") {
+            val topicId = nonBlank("topicId")
+            val ruleId = nonBlank("ruleId")
+            require(topicId in topicIds) { "Unknown topicId: $topicId" }
+            require(ruleId in ruleIds) { "Unknown ruleId: $ruleId" }
+            readQuestion(grade, topicId, ruleId)
+        }
+        uniqueIds("question", questions.map { it.id })
 
-        return ContentBundle(topics, rules, questions)
+        return ContentBundle(topics, rules, questions, metadata)
     }
 
-    @Serializable
-    private data class ContentBundleDto(
-        val topics: List<TopicDto>,
-        val rules: List<RuleDto>,
-        val questions: List<QuestionDto>
-    )
+    private fun JsonObject.readQuestion(grade: Int, topicId: String, ruleId: String): Question {
+        val task = when (val format = string("format")) {
+            "single_choice" -> {
+                requireFields(questionFields + setOf("options", "correctOptionId"))
+                QuestionTask.SingleChoice(readOptions("options"), nonBlank("correctOptionId"))
+            }
+            "text_input" -> {
+                requireFields(questionFields + "fields")
+                QuestionTask.TextInput(readObjects("fields") {
+                    requireFields("id", "label", "acceptedAnswers")
+                    val acceptedAnswers = strings("acceptedAnswers")
+                    require(acceptedAnswers.isNotEmpty()) { "acceptedAnswers must not be empty" }
+                    TextField(nonBlank("id"), nonBlank("label"), acceptedAnswers)
+                })
+            }
+            "matching" -> {
+                requireFields(questionFields + setOf("left", "right", "pairs"))
+                val left = readOptions("left")
+                val right = readOptions("right")
+                require(left.isNotEmpty() && right.isNotEmpty()) { "Both matching columns must contain elements" }
+                uniqueIds("matching element", (left + right).map { it.id })
+                val pairs = readObjects("pairs") {
+                    requireFields("leftId", "rightId")
+                    MatchedPair(nonBlank("leftId"), nonBlank("rightId"))
+                }
+                QuestionTask.Matching(left, right, pairs)
+            }
+            "sequence" -> {
+                requireFields(questionFields + setOf("items", "orderIds"))
+                val items = readOptions("items")
+                require(items.isNotEmpty()) { "Sequence items must not be empty" }
+                QuestionTask.Sequence(items, strings("orderIds"))
+            }
+            else -> throw IllegalArgumentException("Unknown question format: $format")
+        }
+        val direction = string("direction")
+        val evidence = readObjects("evidenceRefs") {
+            requireFields("id", "sourceId", "page")
+            val page = int("page")
+            require(page > 0) { "page must be positive" }
+            EvidenceRef(nonBlank("id"), nonBlank("sourceId"), page)
+        }
+        require(evidence.toSet().size == evidence.size) { "Duplicate evidenceRefs entry" }
 
-    @Serializable
-    private data class TopicDto(val id: String, val title: String, val order: Int, val description: String = "")
+        return Question(
+            id = nonBlank("id"),
+            topicId = topicId,
+            ruleId = ruleId,
+            text = nonBlank("text"),
+            task = task,
+            grade = grade,
+            direction = requireNotNull(Direction.entries.firstOrNull { it.label == direction }) {
+                "Unknown direction: $direction"
+            },
+            difficulty = int("difficulty"),
+            stimulus = string("stimulus"),
+            explanation = nonBlank("explanation"),
+            version = nonBlank("version"),
+            skillId = nonBlank("skillId"),
+            skillVersion = nonBlank("skillVersion"),
+            evidenceRefs = evidence,
+            decisionId = nonBlank("decisionId")
+        )
+    }
 
-    @Serializable
-    private data class RuleDto(val id: String, val title: String, val explanation: String)
+    private fun JsonObject.readOptions(key: String) = readObjects(key) {
+        requireFields("id", "text")
+        Option(nonBlank("id"), string("text"))
+    }
 
-    @Serializable
-    private data class OptionDto(val id: String, val text: String)
+    private fun uniqueIds(label: String, ids: List<String>): Set<String> {
+        val seen = mutableSetOf<String>()
+        ids.forEach { id -> require(seen.add(id)) { "Duplicate $label ID: $id" } }
+        return seen
+    }
 
-    @Serializable
-    private data class QuestionDto(
-        val id: String,
-        val topicId: String,
-        val ruleId: String,
-        val text: String,
-        val options: List<OptionDto>,
-        val correctOptionId: String
-    )
+    private fun JsonObject.requireFields(vararg expected: String) = requireFields(expected.toSet())
+
+    private fun JsonObject.requireFields(expected: Set<String>) {
+        val missing = expected - keys
+        val unexpected = keys - expected
+        require(missing.isEmpty() && unexpected.isEmpty()) {
+            "Invalid fields, missing=$missing, unexpected=$unexpected"
+        }
+    }
+
+    private fun JsonObject.nonBlank(key: String) = string(key).also {
+        require(it.isNotBlank()) { "$key must not be blank" }
+    }
+
+    private fun JsonObject.string(key: String) = get(key).asString(key)
+
+    private fun JsonElement?.asString(label: String): String =
+        requireNotNull((this as? JsonPrimitive)?.takeIf { it.isString }) {
+            "$label must be a JSON string"
+        }.content
+
+    private fun JsonObject.int(key: String): Int =
+        requireNotNull((get(key) as? JsonPrimitive)?.takeUnless { it.isString }?.content?.toIntOrNull()) {
+            "$key must be a JSON integer"
+        }
+
+    private fun JsonObject.array(key: String): JsonArray =
+        requireNotNull(get(key) as? JsonArray) { "$key must be a JSON array" }
+
+    private fun JsonObject.strings(key: String) =
+        array(key).mapIndexed { index, value -> value.asString("$key[$index]") }
+
+    private fun JsonElement.asObject(label: String): JsonObject =
+        requireNotNull(this as? JsonObject) { "$label must be a JSON object" }
+
+    private fun <T> JsonObject.readObjects(key: String, read: JsonObject.() -> T): List<T> =
+        array(key).mapIndexed { index, value ->
+            val path = "$key[$index]"
+            try {
+                read(value.asObject(path))
+            } catch (error: IllegalArgumentException) {
+                throw IllegalArgumentException("$path: ${error.message}", error)
+            }
+        }
 }

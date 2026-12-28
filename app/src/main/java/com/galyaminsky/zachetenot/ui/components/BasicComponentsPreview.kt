@@ -11,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.galyaminsky.zachetenot.R
-import com.galyaminsky.zachetenot.domain.progress.TopicStatus
 import com.galyaminsky.zachetenot.ui.theme.Background
 import com.galyaminsky.zachetenot.ui.theme.Dimens
 import com.galyaminsky.zachetenot.ui.theme.ZachetEnotTheme
@@ -54,17 +53,11 @@ private fun BasicComponentsPreview() {
                 modifier = Modifier.fillMaxWidth(),
                 enabled = false
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
-                StatusChip(TopicStatus.AVAILABLE)
-                StatusChip(TopicStatus.PASSED)
-                StatusChip(TopicStatus.LOCKED)
-            }
             StepProgressBar(progress = 0.33f, modifier = Modifier.fillMaxWidth())
             StepProgressBar(progress = 1f, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
                 SelectionIndicator(SelectionState.Default)
                 SelectionIndicator(SelectionState.Selected)
-                SelectionIndicator(SelectionState.Locked)
             }
         }
     }

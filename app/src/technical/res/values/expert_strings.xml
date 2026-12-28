@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="expert_launcher">Педагогическая проверка</string>
+    <string name="expert_grade">Класс</string>
+    <string name="expert_direction">Направление</string>
+    <string name="expert_topic">Тема</string>
+    <string name="expert_format">Формат</string>
+    <string name="expert_status">Статус проверки</string>
+    <string name="expert_all">Все</string>
+    <string name="expert_filter_value">%1$s: %2$s</string>
+    <string name="expert_single_choice">Один вариант</string>
+    <string name="expert_text_input">Ввод текста</string>
+    <string name="expert_matching">Сопоставление</string>
+    <string name="expert_sequence">Последовательность</string>
+    <string name="expert_unreviewed">Ожидает проверки</string>
+    <string name="expert_accepted">Принято педагогом</string>
+    <string name="expert_needs_correction">Требует исправления</string>
+    <string name="expert_exact_id">Точный ID вопроса по классу</string>
+    <string name="expert_checked">Проверено в классе: %1$d из %2$d</string>
+    <string name="expert_no_questions">По этим условиям вопросов нет.</string>
+    <string name="expert_previous">Предыдущий</string>
+    <string name="expert_next">Следующий</string>
+    <string name="expert_reference">%1$s · версия %2$s</string>
+    <string name="expert_sources">Ссылки на источники</string>
+    <string name="expert_source">%1$s · PDF, стр. %2$d · %3$s</string>
+    <string name="expert_try_question">Выполнить задание</string>
+    <string name="expert_reviewer">Имя педагога</string>
+    <string name="expert_comment">Комментарий и основание решения</string>
+    <string name="expert_accept">Принять вопрос</string>
+    <string name="expert_send_to_correction">Требует исправления</string>
+    <string name="expert_export">Сохранить отчёт JSON</string>
+    <string name="expert_export_filename" translatable="false">zachetenot-pedagogical-review.json</string>
+    <string name="expert_load_error">Не удалось открыть учебный пакет или сохранённые решения.</string>
+    <string name="expert_saved">Решение сохранено.</string>
+    <string name="expert_save_error">Не удалось сохранить решение. Повтори действие.</string>
+    <string name="expert_exported">Отчёт сохранён.</string>
+    <string name="expert_release_note">Допуск к выпуску оформляется в Content Factory.</string>
+    <string name="expert_export_error">Не удалось сохранить отчёт.</string>
+</resources>

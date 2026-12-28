@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.galyaminsky.zachetenot.domain.test.TestEngineTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-28T08:38:05.243Z" hostname="KOMPUTER" time="0.033">
+<testsuite name="com.galyaminsky.zachetenot.domain.test.TestEngineTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-28T13:10:07.967Z" hostname="KOMPUTER" time="0.065">
   <properties/>
-  <testcase name="legacy route retains fifteen distinct questions and preserves the option sets and keys" classname="com.galyaminsky.zachetenot.domain.test.TestEngineTest" time="0.022"/>
-  <testcase name="learning sessions explicitly handle a bank of zero and use up to ten unique questions" classname="com.galyaminsky.zachetenot.domain.test.TestEngineTest" time="0.004"/>
+  <testcase name="learning sessions explicitly handle a bank of zero and use up to ten unique questions" classname="com.galyaminsky.zachetenot.domain.test.TestEngineTest" time="0.04"/>
   <testcase name="same random seed produces the same selection and option order" classname="com.galyaminsky.zachetenot.domain.test.TestEngineTest" time="0.003"/>
-  <testcase name="difficulty starts at one and a supplied target is preferred without dropping fallback levels" classname="com.galyaminsky.zachetenot.domain.test.TestEngineTest" time="0.002"/>
-  <testcase name="errors in a skill outrank unseen questions and regular repetition" classname="com.galyaminsky.zachetenot.domain.test.TestEngineTest" time="0.0"/>
-  <testcase name="selection filters by grade and direction and optionally by topic" classname="com.galyaminsky.zachetenot.domain.test.TestEngineTest" time="0.0"/>
+  <testcase name="difficulty starts at one and a supplied target is preferred without dropping fallback levels" classname="com.galyaminsky.zachetenot.domain.test.TestEngineTest" time="0.005"/>
+  <testcase name="errors in a skill outrank unseen questions and regular repetition" classname="com.galyaminsky.zachetenot.domain.test.TestEngineTest" time="0.002"/>
+  <testcase name="learning session preserves shuffled option sets and keys" classname="com.galyaminsky.zachetenot.domain.test.TestEngineTest" time="0.007"/>
+  <testcase name="selection filters by grade and direction and optionally by topic" classname="com.galyaminsky.zachetenot.domain.test.TestEngineTest" time="0.004"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

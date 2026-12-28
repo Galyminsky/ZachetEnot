@@ -1,15 +1,16 @@
 package com.galyaminsky.zachetenot.domain.test
 
 import com.galyaminsky.zachetenot.domain.model.Answer
-import com.galyaminsky.zachetenot.domain.model.ConfirmedAnswer
 import com.galyaminsky.zachetenot.domain.model.Direction
 import com.galyaminsky.zachetenot.domain.model.Option
 import com.galyaminsky.zachetenot.domain.model.Question
 import com.galyaminsky.zachetenot.domain.model.QuestionTask
 import com.galyaminsky.zachetenot.domain.model.TestConfig
+import com.galyaminsky.zachetenot.domain.progress.AnswerTally
+import com.galyaminsky.zachetenot.domain.progress.GradeProgress
+import com.galyaminsky.zachetenot.domain.progress.revision
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
@@ -49,16 +50,17 @@ class TestEngineTest {
         val remedial = question(1, difficulty = 3)
         val unseen = question(2)
         val repetition = question(3)
-        val bank = listOf(repetition, unseen, remedial)
-        val history = listOf(
-            answerFor(question(4).copy(skillId = remedial.skillId), points = 0),
+        val errorSource = question(4).copy(skillId = remedial.skillId, topicId = "outside")
+        val bank = listOf(repetition, unseen, remedial, errorSource)
+        val history = GradeProgress(session = 1, answers = listOf(
+            answerFor(errorSource, points = 0),
             answerFor(remedial, points = 1),
             answerFor(repetition, points = 1),
-            answerFor(unseen.copy(grade = 2), points = 0)
-        )
+            answerFor(unseen.copy(version = "old"), points = 0)
+        ))
 
         val session = requireNotNull(TestEngine(Random(31)).startSession(
-            bank, 3, Direction.WORD, previousAnswers = history
+            bank, 3, Direction.WORD, topicId = "topic", progress = history
         ))
 
         assertEquals(listOf(remedial.id, unseen.id, repetition.id), session.questions.map { it.id })
@@ -92,13 +94,13 @@ class TestEngineTest {
     }
 
     @Test
-    fun `legacy route retains fifteen distinct questions and preserves the option sets and keys`() {
+    fun `learning session preserves shuffled option sets and keys`() {
         val bank = (1..18).map { question(it) }
         val originals = bank.associateBy { it.id }
         val engine = TestEngine(Random(7))
-        val session = engine.startLegacySession(bank + bank.take(10))
+        val session = requireNotNull(engine.startSession(bank + bank.take(10), 3, Direction.WORD))
 
-        assertEquals(TestConfig.LEGACY_QUESTIONS_PER_TEST, session.questions.map { it.id }.toSet().size)
+        assertEquals(TestConfig.MAX_SESSION_QUESTIONS, session.questions.map { it.id }.toSet().size)
         session.questions.forEach { selected ->
             val original = originals.getValue(selected.id).task as QuestionTask.SingleChoice
             val task = selected.task as QuestionTask.SingleChoice
@@ -108,21 +110,10 @@ class TestEngineTest {
             if (!session.isLastQuestion) session.moveToNext()
         }
         assertEquals(100, session.finish().percent)
-        assertEquals(15, engine.startLegacySession(bank).questions.size)
-        assertThrows(IllegalArgumentException::class.java) {
-            engine.startLegacySession(bank.take(14) + bank.take(5))
-        }
     }
 
-    private fun answerFor(question: Question, points: Int) = ConfirmedAnswer(
-        questionId = question.id,
-        questionVersion = question.version,
-        grade = question.grade,
-        skillId = question.skillId,
-        answer = Answer.SingleChoice(if (points == 1) "correct" else "wrong"),
-        points = points,
-        explanation = question.explanation
-    )
+    private fun answerFor(question: Question, points: Int) =
+        AnswerTally(question.revision, Direction.WORD, answered = 1, correct = points, lastAnsweredAt = 1, lastSession = 1)
 
     private fun question(index: Int, difficulty: Int = 1) = Question(
         id = "question-$index",

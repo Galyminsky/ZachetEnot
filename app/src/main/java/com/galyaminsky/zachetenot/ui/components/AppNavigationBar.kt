@@ -28,7 +28,9 @@ data class NavItem(val label: String, @DrawableRes val icon: Int)
 
 @Composable
 fun AppNavigationBar(items: List<NavItem>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier = modifier.fillMaxWidth().padding(horizontal = Dimens.ScreenHorizontalPadding, vertical = Dimens.Space8).background(color = Surface, MaterialTheme.shapes.large).padding(Dimens.Space8), horizontalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
+    Row(modifier = modifier.fillMaxWidth().padding(horizontal = Dimens.Space8, vertical = Dimens.Space8)
+        .background(color = Surface, shape = MaterialTheme.shapes.large).padding(Dimens.Space4),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.Space4)) {
         items.forEachIndexed { index, item ->
             val selected = index == selectedIndex
             val color = if (selected) Primary else TextSecondary
