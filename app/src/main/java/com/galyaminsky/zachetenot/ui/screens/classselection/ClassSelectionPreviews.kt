@@ -4,15 +4,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.galyaminsky.zachetenot.ui.theme.ZachetEnotTheme
 
-@Preview(showBackground = true)
+@Preview(name = "Смена класса · крупный текст", widthDp = 320, heightDp = 800, fontScale = 1.3f)
 @Composable
 private fun SelectedClassPreview() {
     ZachetEnotTheme {
-        ClassSelectionScreen(selectedGrade = 3, onGradeSelected = {})
+        ClassSelectionScreen(selectedGrade = 3, onGradeSelected = {}, onBack = {})
     }
 }
 
-@Preview(showBackground = true)
+@Preview(name = "Первый выбор класса", widthDp = 390, heightDp = 780)
 @Composable
 private fun UnselectedClassPreview() {
     ZachetEnotTheme {

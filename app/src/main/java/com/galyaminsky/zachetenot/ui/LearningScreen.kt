@@ -3,16 +3,22 @@ package com.galyaminsky.zachetenot.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.galyaminsky.zachetenot.ContentStatus
@@ -32,16 +38,15 @@ import com.galyaminsky.zachetenot.ui.screens.result.ResultScreen
 import com.galyaminsky.zachetenot.ui.screens.result.ReviewScreen
 import com.galyaminsky.zachetenot.ui.screens.settings.SettingsScreen
 import com.galyaminsky.zachetenot.ui.screens.status.StatusScreen
-import com.galyaminsky.zachetenot.ui.screens.test.PrepScreen
-import com.galyaminsky.zachetenot.ui.screens.test.TestScreen
+import com.galyaminsky.zachetenot.ui.screens.test.TrainingScreen
 import com.galyaminsky.zachetenot.ui.screens.topicselection.TopicSelectionScreen
 import com.galyaminsky.zachetenot.ui.theme.Background
 import com.galyaminsky.zachetenot.ui.theme.Dimens
-import com.galyaminsky.zachetenot.ui.theme.InfoContainer
 
 @Composable
 internal fun LearningScreen(state: LearningState, onEvent: (LearningEvent) -> Unit) {
     val back = { onEvent(LearningEvent.Back) }
+    val catalogState = rememberSaveableStateHolder()
     BackHandler(
         enabled = state.storageBusy || state.storageError || state.sessionExpired ||
             (state.route != Route.HOME && (state.route != Route.CLASS || state.grade != null)),
@@ -55,9 +60,8 @@ internal fun LearningScreen(state: LearningState, onEvent: (LearningEvent) -> Un
             if (state.route in mainRoutes) {
                 AppNavigationBar(
                     items = listOf(
-                        NavItem(stringResource(R.string.home_nav_home), R.drawable.ic_nav_home),
-                        NavItem(stringResource(R.string.learning_directions), R.drawable.ic_nav_grid),
-                        NavItem(stringResource(R.string.nav_progress), R.drawable.ic_nav_progress),
+                        NavItem(stringResource(R.string.home_nav_home), R.drawable.ic_lucide_house),
+                        NavItem(stringResource(R.string.nav_progress), R.drawable.ic_lucide_chart_no_axes_column),
                         NavItem(stringResource(R.string.nav_settings), R.drawable.ic_settings)
                     ),
                     selectedIndex = mainRoutes.indexOf(state.route),
@@ -67,7 +71,7 @@ internal fun LearningScreen(state: LearningState, onEvent: (LearningEvent) -> Un
             }
         }
     ) { insets ->
-        val modifier = Modifier.padding(insets)
+        val modifier = Modifier.padding(insets).consumeWindowInsets(insets)
         key(state.route) {
             when (state.route) {
                 Route.CLASS -> if (state.storageBusy && state.grade == null) {
@@ -75,58 +79,62 @@ internal fun LearningScreen(state: LearningState, onEvent: (LearningEvent) -> Un
                 } else ClassSelectionScreen(
                     selectedGrade = state.grade,
                     onGradeSelected = { onEvent(LearningEvent.SelectGrade(it)) },
-                    modifier = modifier
+                    modifier = modifier,
+                    onBack = back.takeIf { state.grade != null },
                 )
-                Route.HOME, Route.DIRECTIONS -> when {
-                    state.contentStatus != ContentStatus.READY -> StatusScreen(
+                Route.HOME -> catalogState.SaveableStateProvider("home-${state.grade}") {
+                    HomeScreen(
+                        gradeLabel = gradeLabel,
                         status = state.contentStatus,
-                        gradeLabel = gradeLabel,
-                        onRetry = { onEvent(LearningEvent.Reload) },
-                        modifier = modifier
-                    )
-                    state.route == Route.HOME -> HomeScreen(
-                        gradeLabel = gradeLabel,
-                        onDirections = { onEvent(LearningEvent.OpenTab(Route.DIRECTIONS)) },
-                        modifier = modifier
-                    )
-                    else -> TopicSelectionScreen(
-                        gradeLabel = gradeLabel,
-                        directions = state.directions,
-                        selected = state.direction,
+                        lastResult = state.progress?.lastResult,
+                        lastLesson = state.lastLesson,
                         onDirection = { onEvent(LearningEvent.SelectDirection(it)) },
-                        onPrepare = { onEvent(LearningEvent.Prepare(it)) },
-                        onBack = back,
-                        modifier = modifier
+                        onReload = { onEvent(LearningEvent.Reload) },
+                        onSettings = { onEvent(LearningEvent.OpenTab(Route.SETTINGS)) },
+                        modifier = modifier,
+                        canStart = !state.storageBusy,
+                        onRepeat = if (state.canRepeatLastLesson) {
+                            { onEvent(LearningEvent.RepeatLastLesson) }
+                        } else null,
                     )
+                }
+                Route.TOPICS -> state.direction?.let { direction ->
+                    catalogState.SaveableStateProvider("topics-${state.grade}-${direction.name}") {
+                        TopicSelectionScreen(
+                            gradeLabel = gradeLabel,
+                            direction = direction,
+                            topics = state.directions.firstOrNull { it.direction == direction }?.topics.orEmpty(),
+                            onStart = { onEvent(LearningEvent.StartLesson(it)) },
+                            onBack = back,
+                            modifier = modifier,
+                            canStart = !state.storageBusy,
+                        )
+                    }
                 }
                 Route.PROGRESS -> ProgressScreen(
                     gradeLabel = gradeLabel, progress = state.progress,
+                    lastLesson = state.lastLesson,
                     loading = state.storageBusy, error = state.storageError, modifier = modifier
                 )
                 Route.SETTINGS -> SettingsScreen(
                     gradeLabel = gradeLabel,
                     onGradeClick = { onEvent(LearningEvent.ChangeGrade) },
                     onReset = { onEvent(LearningEvent.RequestReset) },
-                    modifier = modifier
-                )
-                Route.PREP -> PrepScreen(
-                    title = sessionLabel,
-                    gradeLabel = gradeLabel,
-                    count = state.preparedCount,
-                    onBack = back,
-                    onStart = { onEvent(LearningEvent.Start) },
-                    modifier = modifier
+                    modifier = modifier,
+                    enabled = !state.storageBusy,
+                    resetCompleted = state.resetCompleted,
                 )
                 Route.SESSION -> state.current?.let { question ->
                     key(question.question.id) {
-                        TestScreen(
+                        TrainingScreen(
                             state = question,
                             contextLine = gradeLabel,
                             sessionLabel = sessionLabel,
                             onExit = back,
                             onAction = { onEvent(LearningEvent.QuestionAction(question.question.id, it)) },
                             modifier = modifier,
-                            actionEnabled = !state.storageBusy && !state.storageError
+                            saving = state.storageBusy,
+                            saveError = state.storageError,
                         )
                     }
                 }
@@ -137,7 +145,7 @@ internal fun LearningScreen(state: LearningState, onEvent: (LearningEvent) -> Un
                         result = it.result,
                         onReview = { onEvent(LearningEvent.Review) },
                         onRetry = { onEvent(LearningEvent.Retry) },
-                        onList = { onEvent(LearningEvent.BackToDirections) },
+                        onTopics = { onEvent(LearningEvent.BackToTopics) },
                         modifier = modifier
                     )
                 }
@@ -146,6 +154,7 @@ internal fun LearningScreen(state: LearningState, onEvent: (LearningEvent) -> Un
                         contextLine = gradeLabel,
                         summary = it,
                         onBack = back,
+                        onRetry = { onEvent(LearningEvent.Retry) },
                         modifier = modifier
                     )
                 }
@@ -154,70 +163,77 @@ internal fun LearningScreen(state: LearningState, onEvent: (LearningEvent) -> Un
     }
     if (state.confirmExit) {
         StateDialog(
-            illustration = R.drawable.ic_dialog_exit,
             badge = stringResource(R.string.state_confirm_badge),
             title = stringResource(R.string.learning_exit_title),
             message = stringResource(R.string.learning_exit_message),
             primaryLabel = stringResource(R.string.learning_continue),
             onPrimary = { onEvent(LearningEvent.KeepLearning) },
             onDismiss = { onEvent(LearningEvent.KeepLearning) },
-            heroColor = InfoContainer,
             secondaryLabel = stringResource(R.string.learning_leave),
             onSecondary = { onEvent(LearningEvent.LeaveSession) }
         )
     }
     if (state.confirmReset) {
         StateDialog(
-            illustration = R.drawable.ic_dialog_exit,
             badge = stringResource(R.string.state_confirm_badge),
             title = stringResource(R.string.progress_reset),
             message = stringResource(R.string.progress_reset_message, gradeLabel),
             primaryLabel = stringResource(R.string.progress_reset_confirm),
             onPrimary = { onEvent(LearningEvent.ResetProgress) },
+            destructive = true,
             onDismiss = { onEvent(LearningEvent.CancelReset) },
-            heroColor = InfoContainer,
             secondaryLabel = stringResource(R.string.progress_cancel),
             onSecondary = { onEvent(LearningEvent.CancelReset) }
         )
     }
     if (state.storageError) {
         StateDialog(
-            illustration = R.drawable.ic_dialog_exit,
             badge = stringResource(R.string.nav_progress),
             title = stringResource(R.string.progress_storage_error),
-            message = stringResource(R.string.progress_storage_retry_note),
-            primaryLabel = stringResource(R.string.learning_reload),
+            message = stringResource(if (state.canLeaveAfterStorageError) R.string.learning_save_error_exit_note
+                else R.string.progress_storage_retry_note),
+            primaryLabel = stringResource(if (state.canLeaveAfterStorageError) R.string.learning_retry_save else R.string.learning_reload),
             onPrimary = { onEvent(LearningEvent.RetryStorage) },
             onDismiss = { onEvent(LearningEvent.DismissStorageError) },
-            heroColor = InfoContainer,
-            secondaryLabel = if (state.storageErrorDismissible) stringResource(R.string.progress_cancel) else null,
-            onSecondary = { onEvent(LearningEvent.DismissStorageError) }
+            secondaryLabel = when {
+                state.canLeaveAfterStorageError -> stringResource(R.string.learning_leave_training)
+                state.storageErrorDismissible -> stringResource(R.string.progress_cancel)
+                else -> null
+            },
+            onSecondary = {
+                onEvent(if (state.canLeaveAfterStorageError) LearningEvent.LeaveAfterStorageError
+                    else LearningEvent.DismissStorageError)
+            },
         )
     }
     if (state.sessionExpired) {
         val dismiss = { onEvent(LearningEvent.DismissSessionExpired) }
         StateDialog(
-            illustration = R.drawable.ic_dialog_exit,
             badge = stringResource(R.string.nav_progress),
             title = stringResource(R.string.learning_session_expired_title),
             message = stringResource(R.string.learning_session_expired_message),
-            primaryLabel = stringResource(R.string.learning_directions),
+            primaryLabel = stringResource(if (state.route == Route.TOPICS) R.string.learning_topics else R.string.home_nav_home),
             onPrimary = dismiss,
             onDismiss = dismiss,
-            heroColor = InfoContainer
         )
     }
 }
 
 @Composable
 internal fun StudyPage(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier = modifier.fillMaxSize().background(color = Background)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = Dimens.ScreenHorizontalPadding, vertical = Dimens.Space8),
-        verticalArrangement = Arrangement.spacedBy(Dimens.Space16),
-        content = content
-    )
+    Box(
+        modifier = modifier.fillMaxSize().background(color = Background),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(
+            modifier = Modifier.widthIn(max = Dimens.ContentMaxWidth).fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = Dimens.ScreenHorizontalPadding, end = Dimens.ScreenHorizontalPadding,
+                    top = Dimens.Space8, bottom = Dimens.Space24),
+            verticalArrangement = Arrangement.spacedBy(Dimens.Space16),
+            content = content,
+        )
+    }
 }
 
 @Composable

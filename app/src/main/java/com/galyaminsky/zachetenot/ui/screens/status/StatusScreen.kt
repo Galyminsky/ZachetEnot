@@ -1,51 +1,73 @@
 package com.galyaminsky.zachetenot.ui.screens.status
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import com.galyaminsky.zachetenot.ContentStatus
 import com.galyaminsky.zachetenot.R
 import com.galyaminsky.zachetenot.ui.StudyPage
 import com.galyaminsky.zachetenot.ui.components.AppButton
+import com.galyaminsky.zachetenot.ui.components.AppButtonStyle
 import com.galyaminsky.zachetenot.ui.components.VariantHeader
-import com.galyaminsky.zachetenot.ui.theme.Dimens
-import com.galyaminsky.zachetenot.ui.theme.InfoContainer
-import com.galyaminsky.zachetenot.ui.theme.Primary
-import com.galyaminsky.zachetenot.ui.theme.TextPrimary
+import com.galyaminsky.zachetenot.ui.theme.*
 
 @Composable
 internal fun StatusScreen(status: ContentStatus, gradeLabel: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
-    if (status == ContentStatus.READY) return
     StudyPage(modifier = modifier) {
         VariantHeader(label = gradeLabel)
+        ContentStatusPanel(status = status, onRetry = onRetry)
+    }
+}
+
+@Composable
+internal fun ContentStatusPanel(status: ContentStatus, onRetry: () -> Unit, onSettings: (() -> Unit)? = null) {
+    if (status == ContentStatus.READY) return
+    val title = stringResource(when (status) {
+        ContentStatus.LOADING -> R.string.learning_loading
+        ContentStatus.EMPTY -> R.string.learning_content_empty
+        ContentStatus.UNAVAILABLE -> R.string.learning_content_unavailable
+        ContentStatus.ERROR -> R.string.learning_content_error
+        ContentStatus.READY -> R.string.learning_directions
+    })
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
         Column(
-            modifier = Modifier.fillMaxWidth().background(color = InfoContainer, shape = MaterialTheme.shapes.large)
-                .padding(Dimens.Space16),
-            verticalArrangement = Arrangement.spacedBy(Dimens.Space12)
+            modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.Space16)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+            verticalArrangement = Arrangement.spacedBy(Dimens.Space12),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (status == ContentStatus.LOADING) CircularProgressIndicator(color = Primary)
-            Text(
-                text = stringResource(when (status) {
-                    ContentStatus.LOADING -> R.string.learning_loading
-                    ContentStatus.EMPTY -> R.string.learning_content_empty
-                    ContentStatus.UNAVAILABLE -> R.string.learning_content_unavailable
-                    ContentStatus.ERROR -> R.string.learning_content_error
-                    ContentStatus.READY -> R.string.learning_directions
-                }),
-                style = MaterialTheme.typography.headlineMedium,
-                color = TextPrimary
-            )
+            Text(text = title, style = EnotTypography.Headline,
+                color = if (status == ContentStatus.ERROR) Error else Primary, textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() })
+            if (status == ContentStatus.LOADING) {
+                CircularProgressIndicator(color = Primary, trackColor = ProgressTrack)
+            } else {
+                Image(painter = painterResource(R.drawable.raccoon_thinking), contentDescription = null,
+                    modifier = Modifier.size(Dimens.StatusArtWidth, Dimens.StatusArtHeight), contentScale = ContentScale.Fit)
+            }
         }
-        if (status == ContentStatus.ERROR || status == ContentStatus.UNAVAILABLE) {
+        if (status == ContentStatus.UNAVAILABLE) {
+            Text(text = stringResource(R.string.learning_content_installed), style = EnotTypography.BodySmall,
+                color = TextSecondary)
+        }
+        if (status == ContentStatus.ERROR) {
             AppButton(text = stringResource(R.string.learning_reload), onClick = onRetry, modifier = Modifier.fillMaxWidth())
+        }
+        if (status != ContentStatus.LOADING && onSettings != null) {
+            AppButton(text = stringResource(R.string.learning_content_settings), onClick = onSettings,
+                modifier = Modifier.fillMaxWidth(), style = AppButtonStyle.Secondary)
         }
     }
 }

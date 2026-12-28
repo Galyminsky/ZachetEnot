@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.galyaminsky.zachetenot.domain.model.QuestionTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-28T13:10:07.874Z" hostname="KOMPUTER" time="0.008">
+<testsuite name="com.galyaminsky.zachetenot.domain.model.QuestionTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-28T18:26:52.124Z" hostname="KOMPUTER" time="0.006">
   <properties/>
   <testcase name="question with one option throws" classname="com.galyaminsky.zachetenot.domain.model.QuestionTest" time="0.001"/>
-  <testcase name="question with duplicate option IDs throws" classname="com.galyaminsky.zachetenot.domain.model.QuestionTest" time="0.003"/>
-  <testcase name="question with unknown correct option ID throws" classname="com.galyaminsky.zachetenot.domain.model.QuestionTest" time="0.002"/>
-  <testcase name="valid question is created" classname="com.galyaminsky.zachetenot.domain.model.QuestionTest" time="0.0"/>
+  <testcase name="question with duplicate option IDs throws" classname="com.galyaminsky.zachetenot.domain.model.QuestionTest" time="0.002"/>
+  <testcase name="question with unknown correct option ID throws" classname="com.galyaminsky.zachetenot.domain.model.QuestionTest" time="0.001"/>
+  <testcase name="valid question is created" classname="com.galyaminsky.zachetenot.domain.model.QuestionTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

@@ -1,50 +1,20 @@
-﻿package com.galyaminsky.zachetenot.ui.components
+package com.galyaminsky.zachetenot.ui.components
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.Image
 import com.galyaminsky.zachetenot.R
-import com.galyaminsky.zachetenot.ui.theme.Border
-import com.galyaminsky.zachetenot.ui.theme.Dimens
-import com.galyaminsky.zachetenot.ui.theme.Primary
-import com.galyaminsky.zachetenot.ui.theme.Selected
-import com.galyaminsky.zachetenot.ui.theme.Surface
-import com.galyaminsky.zachetenot.ui.theme.TextDisabled
-import com.galyaminsky.zachetenot.ui.theme.TextPrimary
-import com.galyaminsky.zachetenot.ui.theme.GradeOne
-import com.galyaminsky.zachetenot.ui.theme.GradeTwo
-import com.galyaminsky.zachetenot.ui.theme.AttentionContainer
-import com.galyaminsky.zachetenot.ui.theme.InfoContainer
-import com.galyaminsky.zachetenot.ui.theme.PositiveInfoContainer
-import com.galyaminsky.zachetenot.ui.theme.Success
-import com.galyaminsky.zachetenot.ui.theme.TextSecondary
-import com.galyaminsky.zachetenot.ui.theme.CapsuleShape
-import com.galyaminsky.zachetenot.ui.theme.CardShape20
-import com.galyaminsky.zachetenot.ui.theme.ClassNumber
+import com.galyaminsky.zachetenot.ui.theme.*
 
 @Composable
 fun ClassCard(
@@ -52,43 +22,37 @@ fun ClassCard(
     state: SelectionState,
     @DrawableRes illustration: Int,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
-    val shape = MaterialTheme.shapes.large
-    val backgroundColor = if (state == SelectionState.Selected) Selected else Surface
-    val borderColor = if (state == SelectionState.Selected) Primary else Border
-    val borderWidth = if (state == SelectionState.Selected) Dimens.BorderWidthSelected else Dimens.BorderWidth
-
-    Box(
-        modifier = modifier
-            .height(Dimens.ClassCardHeight)
-            .clip(shape)
-            .background(color = backgroundColor)
-            .border(width = borderWidth, color = borderColor, shape = shape)
-            .selectable(
-                selected = state == SelectionState.Selected,
-                role = Role.RadioButton,
-                onClick = onClick
+    val selected = state == SelectionState.Selected
+    Column(
+        modifier = modifier.heightIn(min = Dimens.LevelCardMinHeight)
+            .enotSurface(
+                color = if (selected) Selected else Surface,
+                radius = EnotRadius.Input,
+                border = BorderStroke(
+                    width = if (selected) Dimens.BorderWidthSelected else Dimens.BorderWidth,
+                    color = if (selected) Primary else Border,
+                ),
+                shadows = EnotShadows.Subtle,
             )
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(Dimens.Space16),
+        verticalArrangement = Arrangement.spacedBy(Dimens.Space8),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(Dimens.ClassCardPadding),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.Space8),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column {
-                Text(text = grade.toString(), style = ClassNumber, color = Primary)
-                Text(text = stringResource(R.string.grade_label), style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-            }
-            if (state == SelectionState.Selected) Box(modifier = Modifier.size(Dimens.ClassStatusSize)
-                .background(color = Primary, shape = CapsuleShape), contentAlignment = Alignment.Center) {
-                Icon(painter = painterResource(R.drawable.ic_check_small), contentDescription = null,
-                    modifier = Modifier.size(Dimens.ClassStatusIconSize), tint = Surface)
-            }
+            Text(text = stringResource(R.string.learning_grade, grade), style = EnotTypography.AboutBrandTitle,
+                color = if (selected) Primary else TextPrimary, modifier = Modifier.weight(1f))
+            SelectionIndicator(state = state)
         }
-        Box(modifier = Modifier.align(Alignment.BottomEnd).padding(end = Dimens.ClassIllustrationEnd, bottom = Dimens.ClassIllustrationBottom).size(width = Dimens.ClassIllustrationSlotWidth, height = Dimens.ClassIllustrationSlotHeight).clipToBounds()) {
-            Image(painter = painterResource(illustration), contentDescription = null, modifier = Modifier.requiredSize(width = Dimens.ClassIllustrationWidth, height = Dimens.ClassIllustrationHeight))
-        }
+        Image(
+            painter = painterResource(illustration), contentDescription = null,
+            modifier = Modifier.align(Alignment.CenterHorizontally).size(Dimens.HeroIllustrationWidth, Dimens.HeroIllustrationHeight),
+            contentScale = ContentScale.Fit,
+        )
     }
 }
-

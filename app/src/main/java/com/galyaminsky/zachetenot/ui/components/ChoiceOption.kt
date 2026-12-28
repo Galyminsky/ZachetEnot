@@ -2,7 +2,6 @@
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -10,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -19,29 +19,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.ui.unit.dp
 import com.galyaminsky.zachetenot.R
 import com.galyaminsky.zachetenot.ui.theme.Border
 import com.galyaminsky.zachetenot.ui.theme.CapsuleShape
 import com.galyaminsky.zachetenot.ui.theme.Dimens
 import com.galyaminsky.zachetenot.ui.theme.Primary
-import com.galyaminsky.zachetenot.ui.theme.Selected
-import com.galyaminsky.zachetenot.ui.theme.Surface
 import com.galyaminsky.zachetenot.ui.theme.TextPrimary
 
 @Composable
-fun ChoiceOption(text: String, selected: Boolean, locked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier = modifier.fillMaxWidth().heightIn(min = 56.dp).clip(MaterialTheme.shapes.medium)
-        .background(color = if (selected) Selected else Surface)
-        .border(width = if (selected) Dimens.BorderWidthSelected else Dimens.BorderWidth,
-            color = if (selected) Primary else Border, shape = MaterialTheme.shapes.medium)
-        .selectable(selected = selected, enabled = !locked, role = Role.RadioButton, onClick = onClick)
+fun ChoiceOption(
+    text: String, selected: Boolean, locked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
+    correct: Boolean? = null, enabled: Boolean = true,
+) {
+    Row(modifier = modifier.fillMaxWidth().heightIn(min = Dimens.ButtonHeight)
+        .answerSurface(selected = selected, locked = locked || !enabled, correct = correct)
+        .selectable(selected = selected, enabled = enabled && !locked, role = Role.RadioButton, onClick = onClick)
         .padding(horizontal = Dimens.Space16, vertical = Dimens.Space8),
         horizontalArrangement = Arrangement.spacedBy(Dimens.Space12), verticalAlignment = Alignment.CenterVertically) {
         RadioMark(selected)
         Text(text = text, style = MaterialTheme.typography.bodyLarge, color = TextPrimary, modifier = Modifier.weight(1f))
-        if (locked && selected) Icon(painter = painterResource(R.drawable.ic_lock), contentDescription = null, modifier = Modifier.size(Dimens.Space18), tint = Primary)
+        if (correct != null) AnswerMark(correct = correct)
+        else if (locked && selected) Icon(painter = painterResource(R.drawable.ic_lock), contentDescription = null,
+            modifier = Modifier.size(Dimens.SmallIcon), tint = Primary)
     }
 }
 

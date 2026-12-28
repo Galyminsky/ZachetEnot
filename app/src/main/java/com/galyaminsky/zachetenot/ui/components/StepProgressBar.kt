@@ -5,24 +5,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 import com.galyaminsky.zachetenot.ui.theme.CapsuleShape
-import com.galyaminsky.zachetenot.ui.theme.Disabled
+import com.galyaminsky.zachetenot.ui.theme.Dimens
 import com.galyaminsky.zachetenot.ui.theme.Primary
+import com.galyaminsky.zachetenot.ui.theme.ProgressTrack
 import com.galyaminsky.zachetenot.ui.theme.Success
 
 @Composable
 fun StepProgressBar(
     progress: Float,
     modifier: Modifier = Modifier,
-    trackColor: Color = Disabled,
+    trackColor: Color = ProgressTrack,
     fillColor: Color? = null
 ) {
     val clampedProgress = progress.coerceIn(0f, 1f)
@@ -30,9 +30,9 @@ fun StepProgressBar(
 
     Box(
         modifier = modifier
-            .height(8.dp)
+            .height(Dimens.ProgressHeight)
             .clip(CapsuleShape)
-            .background(trackColor)
+            .background(color = trackColor)
             .semantics {
                 progressBarRangeInfo = ProgressBarRangeInfo(clampedProgress, 0f..1f)
             }
@@ -41,7 +41,7 @@ fun StepProgressBar(
             modifier = Modifier
                 .fillMaxWidth(clampedProgress)
                 .fillMaxHeight()
-                .background(resolvedFillColor, CapsuleShape)
+                .background(color = resolvedFillColor, shape = CapsuleShape)
         )
     }
 }

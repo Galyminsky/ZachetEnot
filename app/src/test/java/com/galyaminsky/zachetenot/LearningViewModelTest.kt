@@ -1,6 +1,7 @@
 package com.galyaminsky.zachetenot
 
 import com.galyaminsky.zachetenot.domain.content.ContentRepository
+import com.galyaminsky.zachetenot.domain.model.Answer
 import com.galyaminsky.zachetenot.domain.model.ContentBundle
 import com.galyaminsky.zachetenot.domain.model.ConfirmedAnswer
 import com.galyaminsky.zachetenot.domain.model.Direction
@@ -13,7 +14,9 @@ import com.galyaminsky.zachetenot.domain.model.TextField
 import com.galyaminsky.zachetenot.domain.model.Topic
 import com.galyaminsky.zachetenot.domain.progress.GradeProgress
 import com.galyaminsky.zachetenot.domain.progress.LastResult
-import com.galyaminsky.zachetenot.domain.progress.ProgressRepository
+import com.galyaminsky.zachetenot.data.ClassProgress
+import com.galyaminsky.zachetenot.data.LearningProgressRepository
+import com.galyaminsky.zachetenot.data.LessonScope
 import java.io.FileNotFoundException
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
@@ -70,11 +73,10 @@ class LearningViewModelTest {
     @Test
     fun fourFormatsReachResultAndReviewWithStableConfirmationAndRealScore() = withMain {
         val viewModel = enterDirection()
-        viewModel.onEvent(LearningEvent.Prepare())
-        assertEquals(4, viewModel.state.value.preparedCount)
-        assertEquals(Route.PREP, viewModel.state.value.route)
-        viewModel.onEvent(LearningEvent.Start)
+        viewModel.onEvent(LearningEvent.StartLesson())
         runCurrent()
+        assertEquals(Route.SESSION, viewModel.state.value.route)
+        assertEquals(4, viewModel.state.value.current?.total)
         val ids = mutableSetOf<String>()
 
         repeat(4) {
@@ -127,18 +129,17 @@ class LearningViewModelTest {
         viewModel.onEvent(LearningEvent.Back)
         assertEquals(Route.RESULT, viewModel.state.value.route)
         viewModel.onEvent(LearningEvent.Retry)
-        assertEquals(Route.PREP, viewModel.state.value.route)
-        assertNotNull(viewModel.state.value.summary)
+        runCurrent()
+        assertEquals(Route.SESSION, viewModel.state.value.route)
+        assertNull(viewModel.state.value.summary)
     }
 
     @Test
-    fun optionalTopicFiltersPreparationAndBackCanCancelOrConfirmExit() = withMain {
+    fun optionalTopicStartsDirectlyAndBackCanCancelOrConfirmExit() = withMain {
         val viewModel = enterDirection()
-        viewModel.onEvent(LearningEvent.Prepare("missing"))
-        assertEquals(Route.DIRECTIONS, viewModel.state.value.route)
-        viewModel.onEvent(LearningEvent.Prepare("single"))
-        assertEquals(1, viewModel.state.value.preparedCount)
-        viewModel.onEvent(LearningEvent.Start)
+        viewModel.onEvent(LearningEvent.StartLesson("missing"))
+        assertEquals(Route.TOPICS, viewModel.state.value.route)
+        viewModel.onEvent(LearningEvent.StartLesson("single"))
         runCurrent()
         assertEquals("single", viewModel.state.value.current?.question?.topicId)
         viewModel.answer(AnswerAction.Choose("b"))
@@ -152,7 +153,7 @@ class LearningViewModelTest {
         assertEquals(draft, viewModel.state.value.current?.draft)
         viewModel.onEvent(LearningEvent.Back)
         viewModel.onEvent(LearningEvent.LeaveSession)
-        assertEquals(Route.DIRECTIONS, viewModel.state.value.route)
+        assertEquals(Route.TOPICS, viewModel.state.value.route)
         assertFalse(viewModel.state.value.confirmExit)
         assertNull(viewModel.state.value.current)
         assertNull(viewModel.state.value.summary)
@@ -162,8 +163,7 @@ class LearningViewModelTest {
     fun aFailedWriteCanRetryAndTheConfirmedAnswerSurvivesLeaving() = withMain {
         val progress = MemoryProgress()
         val viewModel = enterDirection(progress)
-        viewModel.onEvent(LearningEvent.Prepare("single"))
-        viewModel.onEvent(LearningEvent.Start)
+        viewModel.onEvent(LearningEvent.StartLesson("single"))
         runCurrent()
         progress.failNextWrite = true
         viewModel.answer(AnswerAction.Choose("b"))
@@ -196,15 +196,14 @@ class LearningViewModelTest {
     fun aSessionSupersededByAnotherStartDoesNotShowConfirmation() = withMain {
         val progress = MemoryProgress()
         val viewModel = enterDirection(progress)
-        viewModel.onEvent(LearningEvent.Prepare("single"))
-        viewModel.onEvent(LearningEvent.Start)
+        viewModel.onEvent(LearningEvent.StartLesson("single"))
         runCurrent()
         progress.beginSession(1)
         viewModel.answer(AnswerAction.Choose("a"))
         viewModel.answer(AnswerAction.Confirm)
         runCurrent()
 
-        assertEquals(Route.DIRECTIONS, viewModel.state.value.route)
+        assertEquals(Route.TOPICS, viewModel.state.value.route)
         assertTrue(viewModel.state.value.sessionExpired)
         assertNull(viewModel.state.value.current)
         assertTrue(progress.read(1).answers.isEmpty())
@@ -217,8 +216,7 @@ class LearningViewModelTest {
     fun aSessionInvalidatedByResetDoesNotShowAResult() = withMain {
         val progress = MemoryProgress()
         val viewModel = enterDirection(progress)
-        viewModel.onEvent(LearningEvent.Prepare("single"))
-        viewModel.onEvent(LearningEvent.Start)
+        viewModel.onEvent(LearningEvent.StartLesson("single"))
         runCurrent()
         viewModel.answer(AnswerAction.Choose("a"))
         viewModel.answer(AnswerAction.Confirm)
@@ -228,11 +226,36 @@ class LearningViewModelTest {
         viewModel.answer(AnswerAction.Next)
         runCurrent()
 
-        assertEquals(Route.DIRECTIONS, viewModel.state.value.route)
+        assertEquals(Route.TOPICS, viewModel.state.value.route)
         assertTrue(viewModel.state.value.sessionExpired)
         assertNull(viewModel.state.value.summary)
         assertNull(progress.read(1).lastResult)
         assertTrue(progress.read(1).answers.isEmpty())
+    }
+
+    @Test
+    fun repeatRestoredTopicStartsDirectlyAndExitReturnsHome() = withMain {
+        val progress = MemoryProgress()
+        val original = enterDirection(progress)
+        original.onEvent(LearningEvent.StartLesson("single"))
+        runCurrent()
+        original.answer(AnswerAction.Choose("b"))
+        original.answer(AnswerAction.Confirm)
+        runCurrent()
+        original.answer(AnswerAction.Next)
+        runCurrent()
+
+        val restored = model(progress, ::bundle)
+        assertEquals(Route.HOME, restored.state.value.route)
+        assertEquals(LessonScope(Direction.WORD, "single", "Выбор"), restored.state.value.lastLesson)
+        assertTrue(restored.state.value.canRepeatLastLesson)
+        restored.onEvent(LearningEvent.RepeatLastLesson)
+        runCurrent()
+        assertEquals(Route.SESSION, restored.state.value.route)
+        assertEquals("single", restored.state.value.current?.question?.topicId)
+        restored.onEvent(LearningEvent.Back)
+        restored.onEvent(LearningEvent.LeaveSession)
+        assertEquals(Route.HOME, restored.state.value.route)
     }
 
     private fun withMain(block: suspend TestScope.() -> Unit) = runTest {
@@ -244,10 +267,60 @@ class LearningViewModelTest {
         }
     }
 
+    @Test
+    fun adjustingOneMatchKeepsTheOtherPairAndOccupiedOptionsAreRejected() {
+        val question = bundle(1).questions.first { it.task is QuestionTask.Matching }
+        val initial = QuestionUi(question, 1, 1, draft = Answer.Matching(
+            listOf(MatchedPair("l1", "r1"), MatchedPair("l2", "r2"))
+        ))
+        val editing = initial.edit(AnswerAction.Left("l1"))
+        assertEquals(editing, editing.edit(AnswerAction.Right("r2", keepExistingPairs = true)))
+        val removed = editing.edit(AnswerAction.RemovePair("l1"))
+        assertFalse(removed.canConfirm)
+        assertEquals(Answer.Matching(listOf(MatchedPair("l2", "r2"))), removed.draft)
+        val replaced = removed.edit(AnswerAction.Left("l1")).edit(AnswerAction.Right("r1", keepExistingPairs = true))
+        assertTrue(replaced.canConfirm)
+        assertEquals((initial.draft as Answer.Matching).pairs.toSet(), (replaced.draft as Answer.Matching).pairs.toSet())
+    }
+
+    @Test
+    fun sequenceCanMoveOneItemAndKeepTheRestOfTheOrder() {
+        val task = QuestionTask.Sequence(listOf(Option("a", "A"), Option("b", "B"), Option("c", "C")), listOf("a", "b", "c"))
+        val question = bundle(1).questions.last().copy(task = task)
+        val before = QuestionUi(question, 1, 1, draft = Answer.Sequence(listOf("c", "a", "b")))
+        assertEquals(before, before.edit(AnswerAction.MoveSequenceItem("c", -1)))
+        val changed = before.edit(AnswerAction.MoveSequenceItem("c", 1))
+        assertEquals(Answer.Sequence(listOf("a", "c", "b")), changed.draft)
+        assertEquals(Answer.Sequence(listOf("a", "b", "c")), changed.edit(AnswerAction.MoveSequenceItem("c", 1)).draft)
+    }
+
+    @Test
+    fun canLeaveAfterResultSaveFailsWithoutLosingOrCountingTheConfirmedAnswerTwice() = withMain {
+        val progress = MemoryProgress()
+        val viewModel = enterDirection(progress)
+        viewModel.onEvent(LearningEvent.StartLesson("single"))
+        runCurrent()
+        viewModel.answer(AnswerAction.Choose("b"))
+        viewModel.answer(AnswerAction.Confirm)
+        runCurrent()
+        progress.failNextFinish = true
+        viewModel.answer(AnswerAction.Next)
+        runCurrent()
+        assertTrue(viewModel.state.value.canLeaveAfterStorageError)
+
+        viewModel.onEvent(LearningEvent.LeaveAfterStorageError)
+        viewModel.onEvent(LearningEvent.RetryStorage)
+        runCurrent()
+        assertEquals(Route.TOPICS, viewModel.state.value.route)
+        assertFalse(viewModel.state.value.storageError)
+        assertEquals(1, progress.read(1).answers.single().answered)
+        assertEquals(1, progress.read(1).answers.single().correct)
+        assertNull(progress.read(1).lastResult)
+    }
+
     private fun TestScope.enterDirection(progress: MemoryProgress = MemoryProgress()): LearningViewModel = model(progress, ::bundle).also {
         it.onEvent(LearningEvent.SelectGrade(1))
         runCurrent()
-        it.onEvent(LearningEvent.OpenTab(Route.DIRECTIONS))
         it.onEvent(LearningEvent.SelectDirection(Direction.WORD))
     }
 
@@ -256,13 +329,17 @@ class LearningViewModelTest {
             override suspend fun loadContent(grade: Int): ContentBundle = load(grade)
         }, progress).also { runCurrent() }
 
-    private class MemoryProgress : ProgressRepository {
+    private class MemoryProgress : LearningProgressRepository {
         private val grades = mutableMapOf<Int, GradeProgress>()
+        private val lessons = mutableMapOf<Int, LessonScope>()
         private var selected: Int? = null
         var failNextWrite = false
+        var failNextFinish = false
         override suspend fun selectedGrade() = selected
         override suspend fun read(grade: Int) = grades[grade] ?: GradeProgress()
         override suspend fun selectGrade(grade: Int) = read(grade).also { selected = grade }
+        override suspend fun snapshot(grade: Int) = ClassProgress(read(grade), lessons[grade])
+        override suspend fun selectClass(grade: Int) = ClassProgress(selectGrade(grade), lessons[grade])
         override suspend fun beginSession(grade: Int) = read(grade).beginSession().also { grades[grade] = it }
         override suspend fun record(grade: Int, session: Long, answer: ConfirmedAnswer, direction: Direction, timestamp: Long): GradeProgress {
             if (failNextWrite) {
@@ -273,7 +350,21 @@ class LearningViewModelTest {
         }
         override suspend fun finish(grade: Int, session: Long, result: LastResult) =
             read(grade).finish(session, result).also { grades[grade] = it }
-        override suspend fun reset(grade: Int) = read(grade).reset().also { grades[grade] = it }
+        override suspend fun finish(grade: Int, session: Long, result: LastResult, lesson: LessonScope): ClassProgress {
+            if (failNextFinish) {
+                failNextFinish = false
+                throw IOException("Fixture result write error")
+            }
+            if (session > 0 && session == read(grade).session) {
+                finish(grade, session, result)
+                lessons[grade] = lesson
+            }
+            return snapshot(grade)
+        }
+        override suspend fun reset(grade: Int) = read(grade).reset().also {
+            grades[grade] = it
+            lessons.remove(grade)
+        }
     }
 
     private fun LearningViewModel.answer(action: AnswerAction) {

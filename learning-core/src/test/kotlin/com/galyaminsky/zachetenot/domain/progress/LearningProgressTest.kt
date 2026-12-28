@@ -7,6 +7,7 @@ import com.galyaminsky.zachetenot.domain.model.Option
 import com.galyaminsky.zachetenot.domain.model.Question
 import com.galyaminsky.zachetenot.domain.model.QuestionTask
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -20,6 +21,7 @@ class LearningProgressTest {
         val otherClass = question("foreign", "1").copy(grade = 2)
         val first = GradeProgress().beginSession()
         val oneAnswer = first.record(first.session, answer(a, 0), Direction.WORD, 100)
+        assertTrue(oneAnswer.answers.single().hasUnresolvedError)
         val retry = oneAnswer.record(first.session, answer(a, 1), Direction.WORD, 101)
         assertSame(oneAnswer, retry)
 
@@ -29,6 +31,9 @@ class LearningProgressTest {
             .finish(next.session, LastResult(2, 2))
         val metrics = complete.metrics(1, listOf(a, b, otherClass))
 
+        val corrected = complete.answers.single { it.revision == a.revision }
+        assertFalse(corrected.hasUnresolvedError)
+        assertEquals(true, corrected.lastAnswerCorrect)
         assertEquals(AnswerMetrics(3, 2, Coverage(2, 2)), metrics.overall)
         assertEquals(66, metrics.overall.accuracy)
         assertEquals(AnswerMetrics(2, 1, Coverage(1, 1)), metrics.directions[Direction.WORD])
@@ -36,6 +41,14 @@ class LearningProgressTest {
         assertEquals(LastResult(2, 2), metrics.lastResult)
         assertEquals(201L, complete.answers.maxOf { it.lastAnsweredAt })
         assertNull(complete.metrics(1, null).overall.coverage)
+    }
+
+    @Test
+    fun aLegacyMixedTallyDoesNotGuessWhichAnswerWasLast() {
+        val legacy = AnswerTally(QuestionRevision("a", "1"), Direction.WORD, 2, 1, 100, 2)
+        assertFalse(legacy.hasUnresolvedError)
+        assertTrue(legacy.copy(correct = 0).hasUnresolvedError)
+        assertTrue(legacy.copy(lastAnswerCorrect = false).hasUnresolvedError)
     }
 
     @Test

@@ -40,10 +40,30 @@ class DataStoreProgressRepositoryTest {
             val snapshot = store.read(2)
             assertEquals(1, snapshot.answers.single().answered)
             assertEquals(100L, snapshot.answers.single().lastAnsweredAt)
+            assertEquals(true, snapshot.answers.single().lastAnswerCorrect)
             assertEquals(LastResult(1, 1), snapshot.lastResult)
+            assertNull(store.snapshot(2).lastLesson)
             val session = store.beginSession(2).session
             store.record(2, session, answer(2, "2", 0), Direction.WORD, 200)
             assertEquals(setOf("1", "2"), store.read(2).answers.map { it.revision.version }.toSet())
+        }
+    }
+
+    @Test
+    fun latestLessonScopeSurvivesReopenAndStaleCompletionCannotRestoreItAfterReset() = runTest {
+        val file = File(folder.root, "last-lesson.preferences_pb")
+        val lesson = LessonScope(Direction.WORD, "single", "Выбор")
+        val session = withStore(file) { store ->
+            val number = store.beginSession(2).session
+            store.finish(2, number, LastResult(1, 1), lesson)
+            number
+        }
+        withStore(file) { store ->
+            assertEquals(lesson, store.selectClass(2).lastLesson)
+            store.reset(2)
+            val stale = store.finish(2, session, LastResult(1, 1), lesson)
+            assertNull(stale.lastLesson)
+            assertNull(stale.progress.lastResult)
         }
     }
 
@@ -65,7 +85,7 @@ class DataStoreProgressRepositoryTest {
         }
     }
 
-    private suspend fun withStore(file: File, block: suspend (DataStoreProgressRepository) -> Unit) {
+    private suspend fun <T> withStore(file: File, block: suspend (DataStoreProgressRepository) -> T): T {
         val job = SupervisorJob()
         val scope = CoroutineScope(job + Dispatchers.IO)
         try {
@@ -74,7 +94,7 @@ class DataStoreProgressRepositoryTest {
                 // The Android FileStorage fallback uses File.renameTo in the Windows unit-test JVM.
                 storage = OkioStorage(FileSystem.SYSTEM, PreferencesSerializer) { file.absolutePath.toPath() }
             )
-            block(DataStoreProgressRepository(dataStore))
+            return block(DataStoreProgressRepository(dataStore))
         } finally {
             job.cancelAndJoin()
         }

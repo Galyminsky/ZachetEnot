@@ -32,6 +32,10 @@ android {
             }
         }
     }
+    sourceSets.named("debug") {
+        // This assets directory contains only the shared Z-87 question bank.
+        assets.srcDir("src/technical/assets")
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11

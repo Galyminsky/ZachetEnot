@@ -8,16 +8,46 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.w3c.dom.Element
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.util.Properties
+import javax.xml.parsers.DocumentBuilderFactory
 
 class AssetContentRepositoryTest {
     @Test
-    fun `loads all four technical packages by requested class`() = runTest {
-        val repository = AssetContentRepository { path -> File("src/technical/assets", path).inputStream() }
-        val allIds = mutableSetOf<String>()
+    fun `merged variants expose the bank in Debug and Technical and the expert activity only in Technical`() = runTest {
+        val config = Properties()
+        requireNotNull(javaClass.getResourceAsStream("/com/android/tools/test_config.properties")).use {
+            config.load(it)
+        }
+        val assets = File(config.getProperty("android_merged_assets"))
+        assertTrue("Merged assets directory is missing: $assets", assets.isDirectory)
+        val manifest = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+            .newDocumentBuilder().parse(File(config.getProperty("android_merged_manifest")))
+        val android = "http://schemas.android.com/apk/res/android"
+        val application = manifest.getElementsByTagName("application").item(0) as Element
+        val technical = manifest.documentElement.getAttribute("package").endsWith(".technical")
+        val debuggable = application.getAttributeNS(android, "debuggable") == "true"
+        val activities = application.getElementsByTagName("activity")
+        val hasExpertActivity = (0 until activities.length).any { index ->
+            val activity = activities.item(index) as Element
+            activity.getAttributeNS(android, "name") == "com.galyaminsky.zachetenot.expert.ExpertActivity"
+        }
+        assertEquals(technical, hasExpertActivity)
+
+        val bankFiles = File(assets, "content/cf2").list().orEmpty()
+            .filter { it.endsWith("_Z87_TECH_ONLY.json") }.toSet()
         val expectedCounts = listOf(293, 330, 474, 403)
+        if (!technical && !debuggable) {
+            assertTrue("Release must exclude the Z-87 packages", bankFiles.isEmpty())
+            return@runTest
+        }
+        assertEquals(expectedCounts.indices.map { "RU0${it + 1}_CF2.0.0_Z87_TECH_ONLY.json" }.toSet(), bankFiles)
+
+        val repository = AssetContentRepository { path -> File(assets, path).inputStream() }
+        val allIds = mutableSetOf<String>()
 
         expectedCounts.forEachIndexed { index, count ->
             val grade = index + 1

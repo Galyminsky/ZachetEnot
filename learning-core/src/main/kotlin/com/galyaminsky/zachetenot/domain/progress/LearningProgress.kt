@@ -15,11 +15,15 @@ data class AnswerTally(
     val answered: Int,
     val correct: Int,
     val lastAnsweredAt: Long,
-    val lastSession: Long
+    val lastSession: Long,
+    val lastAnswerCorrect: Boolean? = null,
 ) {
     init {
         require(answered > 0 && correct in 0..answered && lastAnsweredAt >= 0 && lastSession > 0)
     }
+
+    // In legacy tallies with mixed results the most recent outcome is unknown.
+    val hasUnresolvedError: Boolean get() = lastAnswerCorrect?.let { !it } ?: (correct == 0)
 }
 
 data class LastResult(val correct: Int, val total: Int) {
@@ -47,7 +51,7 @@ data class GradeProgress(
 
         val updated = AnswerTally(
             revision, direction, (previous?.answered ?: 0) + 1, (previous?.correct ?: 0) + answer.points,
-            timestamp, sessionNumber
+            timestamp, sessionNumber, answer.isCorrect
         )
         return copy(answers = answers.filterNot { it.revision == revision } + updated)
     }

@@ -46,15 +46,15 @@ class TestEngineTest {
     }
 
     @Test
-    fun `errors in a skill outrank unseen questions and regular repetition`() {
-        val remedial = question(1, difficulty = 3)
-        val unseen = question(2)
-        val repetition = question(3)
-        val errorSource = question(4).copy(skillId = remedial.skillId, topicId = "outside")
-        val bank = listOf(repetition, unseen, remedial, errorSource)
-        val history = GradeProgress(session = 1, answers = listOf(
-            answerFor(errorSource, points = 0),
-            answerFor(remedial, points = 1),
+    fun `the last wrong answer ranks before unseen and a corrected question returns to repetition`() {
+        val unresolved = question(1, difficulty = 3)
+        val unseen = question(2).copy(version = "current")
+        val corrected = question(3)
+        val repetition = question(4)
+        val bank = listOf(repetition, unseen, corrected, unresolved)
+        val history = GradeProgress(session = 2, answers = listOf(
+            answerFor(unresolved, points = 0),
+            answerFor(corrected, points = 1).copy(answered = 2, correct = 1, lastSession = 2),
             answerFor(repetition, points = 1),
             answerFor(unseen.copy(version = "old"), points = 0)
         ))
@@ -63,7 +63,37 @@ class TestEngineTest {
             bank, 3, Direction.WORD, topicId = "topic", progress = history
         ))
 
-        assertEquals(listOf(remedial.id, unseen.id, repetition.id), session.questions.map { it.id })
+        assertEquals(listOf(unresolved.id, unseen.id, repetition.id, corrected.id), session.questions.map { it.id })
+    }
+
+    @Test
+    fun `an eligible unseen question is included even when mistakes can fill the session`() {
+        val mistakes = (1..11).map { question(it) }
+        val unseen = question(12)
+        val newOtherTopic = question(13).copy(topicId = "outside")
+        val history = GradeProgress(session = 1, answers = mistakes.map { answerFor(it, points = 0) })
+        val engine = TestEngine(Random(44))
+        val session = requireNotNull(engine.startSession(mistakes + unseen + newOtherTopic,
+            3, Direction.WORD, topicId = "topic", progress = history))
+
+        assertEquals(TestConfig.MAX_SESSION_QUESTIONS, session.questions.size)
+        assertEquals(unseen.id, session.questions.last().id)
+        val mistakeIds = mistakes.map { it.id }.toSet()
+        assertTrue(session.questions.dropLast(1).all { it.id in mistakeIds })
+        val onlyMistakes = requireNotNull(engine.startSession(mistakes, 3, Direction.WORD, progress = history))
+        assertEquals(TestConfig.MAX_SESSION_QUESTIONS, onlyMistakes.questions.size)
+    }
+
+    @Test
+    fun `among new questions of equal difficulty the skill with a current error is preferred`() {
+        val source = question(1).copy(topicId = "outside")
+        val related = question(2).copy(skillId = source.skillId)
+        val unrelated = question(3)
+        val history = GradeProgress(session = 1, answers = listOf(answerFor(source, points = 0)))
+        val session = requireNotNull(TestEngine(Random(4)).startSession(listOf(unrelated, source, related),
+            3, Direction.WORD, topicId = "topic", progress = history))
+
+        assertEquals(listOf(related.id, unrelated.id), session.questions.map { it.id })
     }
 
     @Test
@@ -113,7 +143,8 @@ class TestEngineTest {
     }
 
     private fun answerFor(question: Question, points: Int) =
-        AnswerTally(question.revision, Direction.WORD, answered = 1, correct = points, lastAnsweredAt = 1, lastSession = 1)
+        AnswerTally(question.revision, Direction.WORD, answered = 1, correct = points, lastAnsweredAt = 1,
+            lastSession = 1, lastAnswerCorrect = points == 1)
 
     private fun question(index: Int, difficulty: Int = 1) = Question(
         id = "question-$index",

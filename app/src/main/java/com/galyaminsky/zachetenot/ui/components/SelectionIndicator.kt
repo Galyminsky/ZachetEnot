@@ -10,10 +10,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.dp
 import com.galyaminsky.zachetenot.R
 import com.galyaminsky.zachetenot.ui.theme.Border
 import com.galyaminsky.zachetenot.ui.theme.CapsuleShape
+import com.galyaminsky.zachetenot.ui.theme.Dimens
 import com.galyaminsky.zachetenot.ui.theme.Primary
 import com.galyaminsky.zachetenot.ui.theme.Surface
 
@@ -28,19 +28,19 @@ fun SelectionIndicator(state: SelectionState, modifier: Modifier = Modifier) {
 
     Box(
         modifier = modifier
-            .size(26.dp)
+            .size(Dimens.SelectionMark)
             .clip(CapsuleShape)
             .background(color = backgroundColor)
-            .then(if (state == SelectionState.Default) Modifier.border(width = 2.dp, color = Border, shape = CapsuleShape) else Modifier),
+            .then(if (state == SelectionState.Default) Modifier.border(width = Dimens.BorderWidthSelected, color = Border, shape = CapsuleShape) else Modifier),
         contentAlignment = Alignment.Center
     ) {
         when (state) {
             SelectionState.Default -> Unit
             SelectionState.Selected -> Icon(
-                painter = painterResource(R.drawable.ic_check_small),
+                painter = painterResource(R.drawable.ic_check),
                 contentDescription = null,
                 tint = Surface,
-                modifier = Modifier.size(15.dp)
+                modifier = Modifier.size(Dimens.SmallIcon)
             )
         }
     }

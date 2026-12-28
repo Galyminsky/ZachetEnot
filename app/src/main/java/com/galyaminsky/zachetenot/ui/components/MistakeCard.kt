@@ -1,25 +1,16 @@
 package com.galyaminsky.zachetenot.ui.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import com.galyaminsky.zachetenot.ui.theme.Background
-import com.galyaminsky.zachetenot.ui.theme.Border
-import com.galyaminsky.zachetenot.ui.theme.Dimens
-import com.galyaminsky.zachetenot.ui.theme.Primary
-import com.galyaminsky.zachetenot.ui.theme.Surface
-import com.galyaminsky.zachetenot.ui.theme.TextPrimary
-import com.galyaminsky.zachetenot.ui.theme.TextSecondary
+import androidx.compose.ui.graphics.Color
+import com.galyaminsky.zachetenot.ui.theme.*
 
 data class MistakeUi(
     val questionLabel: String,
@@ -29,31 +20,35 @@ data class MistakeUi(
     val correctLabel: String,
     val correctAnswer: String,
     val ruleTitle: String,
-    val ruleText: String
+    val ruleText: String,
+    val material: String = "",
 )
 
 @Composable
 fun MistakeCard(mistake: MistakeUi, modifier: Modifier = Modifier) {
-    val shape = MaterialTheme.shapes.large
     Column(
-        modifier = modifier.fillMaxWidth().clip(shape).background(color = Surface)
-            .border(width = Dimens.BorderWidth, color = Border, shape = shape).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        modifier = modifier.fillMaxWidth().enotSurface(color = Surface,
+            border = BorderStroke(width = Dimens.BorderWidth, color = Border), shadows = EnotShadows.Card)
+            .padding(Dimens.Space16),
+        verticalArrangement = Arrangement.spacedBy(Dimens.Space12),
     ) {
-        Text(text = mistake.questionLabel, style = MaterialTheme.typography.labelMedium, color = Primary)
-        Text(text = mistake.questionText, style = MaterialTheme.typography.titleLarge, color = TextPrimary)
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(text = mistake.yourAnswerLabel, style = MaterialTheme.typography.labelMedium, color = TextSecondary)
-            Text(text = mistake.yourAnswer, style = MaterialTheme.typography.bodyLarge, color = TextPrimary)
+        Text(text = mistake.questionLabel, style = EnotTypography.CaptionEmphasis, color = Primary)
+        Text(text = mistake.questionText, style = EnotTypography.TaskBody, color = TextPrimary)
+        if (mistake.material.isNotBlank()) {
+            HorizontalDivider(color = Border)
+            Text(text = mistake.material, style = EnotTypography.ReviewBody, color = TextPrimary)
         }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(text = mistake.correctLabel, style = MaterialTheme.typography.labelMedium, color = Primary)
-            Text(text = mistake.correctAnswer, style = MaterialTheme.typography.bodyLarge, color = TextPrimary)
-        }
-        Column(modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
-            .background(color = Background).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(text = mistake.ruleTitle, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = Primary)
-            Text(text = mistake.ruleText, style = MaterialTheme.typography.bodyLarge, color = TextPrimary)
-        }
+        AnswerBlock(title = mistake.yourAnswerLabel, answer = mistake.yourAnswer, ink = Error, background = ErrorContainer)
+        AnswerBlock(title = mistake.correctLabel, answer = mistake.correctAnswer, ink = Success, background = SuccessContainer)
+        AnswerBlock(title = mistake.ruleTitle, answer = mistake.ruleText, ink = Primary, background = Selected)
+    }
+}
+
+@Composable
+private fun AnswerBlock(title: String, answer: String, ink: Color, background: Color) {
+    Column(modifier = Modifier.fillMaxWidth().enotSurface(color = background, radius = EnotRadius.Input)
+        .padding(Dimens.Space12), verticalArrangement = Arrangement.spacedBy(Dimens.Space4)) {
+        Text(text = title, style = EnotTypography.Supporting, color = ink)
+        Text(text = answer, style = EnotTypography.ReviewBody, color = TextPrimary)
     }
 }

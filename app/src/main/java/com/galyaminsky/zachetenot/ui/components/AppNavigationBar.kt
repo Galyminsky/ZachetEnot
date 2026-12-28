@@ -1,44 +1,58 @@
-﻿package com.galyaminsky.zachetenot.ui.components
+package com.galyaminsky.zachetenot.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import com.galyaminsky.zachetenot.ui.theme.Dimens
-import com.galyaminsky.zachetenot.ui.theme.Primary
-import com.galyaminsky.zachetenot.ui.theme.Selected
-import com.galyaminsky.zachetenot.ui.theme.Surface
-import com.galyaminsky.zachetenot.ui.theme.TextSecondary
+import androidx.compose.ui.text.style.TextAlign
+import com.galyaminsky.zachetenot.ui.theme.*
 
 data class NavItem(val label: String, @DrawableRes val icon: Int)
 
 @Composable
 fun AppNavigationBar(items: List<NavItem>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier = modifier.fillMaxWidth().padding(horizontal = Dimens.Space8, vertical = Dimens.Space8)
-        .background(color = Surface, shape = MaterialTheme.shapes.large).padding(Dimens.Space4),
-        horizontalArrangement = Arrangement.spacedBy(Dimens.Space4)) {
-        items.forEachIndexed { index, item ->
-            val selected = index == selectedIndex
-            val color = if (selected) Primary else TextSecondary
-            Column(modifier = Modifier.weight(1f).height(Dimens.Space48 + Dimens.Space8).background(color = if (selected) Selected else Surface, MaterialTheme.shapes.medium).selectable(selected = selected, role = Role.Tab, onClick = { onSelect(index) }).padding(Dimens.Space4), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Icon(painter = painterResource(item.icon), contentDescription = null, modifier = Modifier.size(Dimens.Space24), tint = color)
-                Text(text = item.label, style = MaterialTheme.typography.labelSmall, color = color)
+    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        BoxWithConstraints(modifier = Modifier.widthIn(max = Dimens.ContentMaxWidth).fillMaxWidth()) {
+            val gutter = if (maxWidth >= Dimens.NavWideThreshold) Dimens.Space24 else Dimens.Space20
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = gutter, end = gutter, bottom = Dimens.Space16)
+                    .heightIn(min = Dimens.NavPanelHeight).height(IntrinsicSize.Min)
+                    .enotSurface(color = Surface, border = BorderStroke(width = Dimens.BorderWidth, color = Border), shadows = EnotShadows.Raised)
+                    .selectableGroup().padding(Dimens.Space4),
+                horizontalArrangement = Arrangement.spacedBy(Dimens.Space4),
+            ) {
+                items.forEachIndexed { index, item ->
+                    val selected = index == selectedIndex
+                    Column(
+                        modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = Dimens.MinTouchTarget)
+                            .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(index) })
+                            .padding(horizontal = Dimens.Space4),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(painter = painterResource(item.icon), contentDescription = null,
+                            modifier = Modifier.size(Dimens.Icon), tint = if (selected) Secondary else Primary)
+                        Spacer(modifier = Modifier.height(Dimens.Space4))
+                        Text(text = item.label, modifier = Modifier.fillMaxWidth(), color = Primary,
+                            style = if (selected) EnotTypography.TabActive else EnotTypography.TabInactive, textAlign = TextAlign.Center)
+                        Spacer(modifier = Modifier.height(Dimens.Space4))
+                        Box(modifier = Modifier.size(Dimens.NavMarkerWidth, Dimens.NavMarkerHeight).then(
+                            if (selected) Modifier.background(color = Primary, shape = RoundedCornerShape(Dimens.NavMarkerRadius))
+                            else Modifier,
+                        ))
+                    }
+                }
             }
         }
     }
 }
-

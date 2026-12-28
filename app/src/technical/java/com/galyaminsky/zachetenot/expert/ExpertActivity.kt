@@ -1,5 +1,6 @@
 package com.galyaminsky.zachetenot.expert
 
+import android.content.ActivityNotFoundException
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -30,7 +31,7 @@ class ExpertActivity : ComponentActivity() {
 
         val resolver = applicationContext.contentResolver
         val createDocument = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-            if (uri != null) model.export { bytes ->
+            if (uri == null) model.cancelExport() else model.export { bytes ->
                 withContext(Dispatchers.IO) {
                     val stream = resolver.openOutputStream(uri, "wt") ?: throw IOException("Could not open export")
                     stream.use { it.write(bytes) }
@@ -40,8 +41,17 @@ class ExpertActivity : ComponentActivity() {
         setContent {
             ZachetEnotTheme {
                 val state by model.state.collectAsStateWithLifecycle()
-                ExpertScreen(state, onEvent = model::onEvent,
-                    onExport = { createDocument.launch(getString(R.string.expert_export_filename)) })
+                ExpertScreen(state = state, onEvent = model::onEvent, onExport = {
+                    if (model.prepareExport()) {
+                        try {
+                            createDocument.launch(getString(R.string.expert_export_filename))
+                        } catch (_: ActivityNotFoundException) {
+                            model.cancelExport(failed = true)
+                        } catch (_: SecurityException) {
+                            model.cancelExport(failed = true)
+                        }
+                    }
+                })
             }
         }
     }

@@ -20,7 +20,17 @@ import kotlinx.serialization.json.Json
 
 private val Context.learningDataStore by preferencesDataStore(name = "learning_progress_v2")
 
-internal class DataStoreProgressRepository(private val dataStore: DataStore<Preferences>) : ProgressRepository {
+internal data class LessonScope(val direction: Direction, val topicId: String? = null, val topicTitle: String? = null)
+
+internal data class ClassProgress(val progress: GradeProgress = GradeProgress(), val lastLesson: LessonScope? = null)
+
+internal interface LearningProgressRepository : ProgressRepository {
+    suspend fun snapshot(grade: Int): ClassProgress
+    suspend fun selectClass(grade: Int): ClassProgress
+    suspend fun finish(grade: Int, session: Long, result: LastResult, lesson: LessonScope): ClassProgress
+}
+
+internal class DataStoreProgressRepository(private val dataStore: DataStore<Preferences>) : LearningProgressRepository {
     constructor(context: Context) : this(context.applicationContext.learningDataStore)
 
     private val selectedGradeKey = intPreferencesKey("selected_grade")
@@ -29,37 +39,53 @@ internal class DataStoreProgressRepository(private val dataStore: DataStore<Pref
         require(it in 1..4)
     }
 
-    override suspend fun read(grade: Int): GradeProgress = dataStore.data.first().progress(key(grade))
+    override suspend fun snapshot(grade: Int): ClassProgress = dataStore.data.first().snapshot(key(grade))
 
-    override suspend fun selectGrade(grade: Int): GradeProgress {
+    override suspend fun read(grade: Int): GradeProgress = snapshot(grade).progress
+
+    override suspend fun selectGrade(grade: Int): GradeProgress = selectClass(grade).progress
+
+    override suspend fun selectClass(grade: Int): ClassProgress {
         val key = key(grade)
         return dataStore.edit { preferences ->
-            preferences.progress(key)
+            preferences.snapshot(key)
             preferences[selectedGradeKey] = grade
-        }.progress(key)
+        }.snapshot(key)
     }
 
-    override suspend fun beginSession(grade: Int): GradeProgress = update(grade, GradeProgress::beginSession)
+    override suspend fun beginSession(grade: Int): GradeProgress =
+        update(grade) { it.copy(progress = it.progress.beginSession()) }.progress
 
     override suspend fun record(
         grade: Int, session: Long, answer: ConfirmedAnswer, direction: Direction, timestamp: Long
     ): GradeProgress {
         require(answer.grade == grade)
-        return update(grade) { progress -> progress.record(session, answer, direction, timestamp) }
+        return update(grade) { it.copy(progress = it.progress.record(session, answer, direction, timestamp)) }.progress
     }
 
     override suspend fun finish(grade: Int, session: Long, result: LastResult): GradeProgress =
-        update(grade) { it.finish(session, result) }
+        finishLesson(grade, session, result, null).progress
 
-    override suspend fun reset(grade: Int): GradeProgress = update(grade, GradeProgress::reset)
+    override suspend fun finish(grade: Int, session: Long, result: LastResult, lesson: LessonScope): ClassProgress =
+        finishLesson(grade, session, result, lesson)
 
-    private suspend fun update(grade: Int, change: (GradeProgress) -> GradeProgress): GradeProgress {
+    private suspend fun finishLesson(grade: Int, session: Long, result: LastResult, lesson: LessonScope?) =
+        update(grade) {
+            if (session > 0 && session == it.progress.session) {
+                ClassProgress(it.progress.finish(session, result), lesson)
+            } else it
+        }
+
+    override suspend fun reset(grade: Int): GradeProgress =
+        update(grade) { ClassProgress(it.progress.reset()) }.progress
+
+    private suspend fun update(grade: Int, change: (ClassProgress) -> ClassProgress): ClassProgress {
         val key = key(grade)
         return dataStore.edit { preferences ->
-            val previous = preferences.progress(key)
+            val previous = preferences.snapshot(key)
             val updated = change(previous)
             if (updated != previous) preferences[key] = Json.encodeToString(StoredGrade.from(updated))
-        }.progress(key)
+        }.snapshot(key)
     }
 
     private fun key(grade: Int): Preferences.Key<String> {
@@ -67,8 +93,8 @@ internal class DataStoreProgressRepository(private val dataStore: DataStore<Pref
         return stringPreferencesKey("grade_$grade")
     }
 
-    private fun Preferences.progress(key: Preferences.Key<String>): GradeProgress =
-        get(key)?.let { Json.decodeFromString<StoredGrade>(it).toDomain() } ?: GradeProgress()
+    private fun Preferences.snapshot(key: Preferences.Key<String>): ClassProgress =
+        get(key)?.let { Json.decodeFromString<StoredGrade>(it).toDomain() } ?: ClassProgress()
 }
 
 @Serializable
@@ -77,12 +103,15 @@ private data class StoredGrade(
     val answers: List<StoredAnswer>,
     val lastResult: StoredResult?
 ) {
-    fun toDomain() = GradeProgress(session, answers.map { it.toDomain() }, lastResult?.toDomain())
+    fun toDomain() = ClassProgress(
+        GradeProgress(session, answers.map { it.toDomain() }, lastResult?.toDomain()),
+        lastResult?.lesson?.toDomain(),
+    )
 
     companion object {
-        fun from(progress: GradeProgress) = StoredGrade(
-            progress.session, progress.answers.map { StoredAnswer.from(it) },
-            progress.lastResult?.let { StoredResult(it.correct, it.total) }
+        fun from(snapshot: ClassProgress) = StoredGrade(
+            snapshot.progress.session, snapshot.progress.answers.map { StoredAnswer.from(it) },
+            snapshot.progress.lastResult?.let { StoredResult(it.correct, it.total, snapshot.lastLesson?.let(StoredLesson::from)) }
         )
     }
 }
@@ -90,21 +119,32 @@ private data class StoredGrade(
 @Serializable
 private data class StoredAnswer(
     val id: String, val version: String?, val direction: String, val answered: Int,
-    val correct: Int, val lastAnsweredAt: Long, val lastSession: Long
+    val correct: Int, val lastAnsweredAt: Long, val lastSession: Long,
+    val lastAnswerCorrect: Boolean? = null,
 ) {
     fun toDomain() = AnswerTally(
-        QuestionRevision(id, version), Direction.valueOf(direction), answered, correct, lastAnsweredAt, lastSession
+        QuestionRevision(id, version), Direction.valueOf(direction), answered, correct, lastAnsweredAt, lastSession,
+        lastAnswerCorrect,
     )
 
     companion object {
         fun from(answer: AnswerTally) = StoredAnswer(
             answer.revision.id, answer.revision.version, answer.direction.name,
-            answer.answered, answer.correct, answer.lastAnsweredAt, answer.lastSession
+            answer.answered, answer.correct, answer.lastAnsweredAt, answer.lastSession, answer.lastAnswerCorrect,
         )
     }
 }
 
 @Serializable
-private data class StoredResult(val correct: Int, val total: Int) {
+private data class StoredResult(val correct: Int, val total: Int, val lesson: StoredLesson? = null) {
     fun toDomain() = LastResult(correct, total)
+}
+
+@Serializable
+private data class StoredLesson(val direction: String, val topicId: String?, val topicTitle: String?) {
+    fun toDomain() = LessonScope(Direction.valueOf(direction), topicId, topicTitle)
+
+    companion object {
+        fun from(lesson: LessonScope) = StoredLesson(lesson.direction.name, lesson.topicId, lesson.topicTitle)
+    }
 }

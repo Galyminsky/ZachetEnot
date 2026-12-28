@@ -31,18 +31,25 @@ class TestEngine(private val random: Random = Random.Default) {
         val history = progress.answers.associateBy { it.revision }
         val mistakenSkills = classBank.mapNotNull { question ->
             val tally = history[question.revision]
-            question.skillId?.takeIf { tally != null && tally.correct < tally.answered }
+            question.skillId?.takeIf { tally?.hasUnresolvedError == true }
         }.toSet()
-        val selected = eligible.shuffled(random)
+        val ranked = eligible.shuffled(random)
             .sortedWith(compareBy<Question> { question ->
+                val tally = history[question.revision]
                 when {
-                    question.skillId != null && question.skillId in mistakenSkills -> 0
-                    question.revision !in history -> 1
+                    tally?.hasUnresolvedError == true -> 0
+                    tally == null -> 1
                     else -> 2
                 }
             }.thenBy { it.difficulty != targetDifficulty }
+                .thenBy { it.revision in history || it.skillId == null || it.skillId !in mistakenSkills }
                 .thenBy { history[it.revision]?.answered ?: 0 })
-            .take(TestConfig.MAX_SESSION_QUESTIONS)
+        val preferred = ranked.take(TestConfig.MAX_SESSION_QUESTIONS)
+        val unseen = ranked.firstOrNull { it.revision !in history }
+        // Keep one new question when current errors would occupy the entire session.
+        val selected = if (unseen != null && preferred.all { history[it.revision]?.hasUnresolvedError == true }) {
+            preferred.dropLast(1) + unseen
+        } else preferred
 
         return sessionWithShuffledOptions(selected)
     }
