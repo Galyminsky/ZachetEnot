@@ -140,6 +140,8 @@
     <string name="learning_exit_message">Ответы этой незавершённой сессии будут потеряны.</string>
     <string name="learning_continue">Продолжить сессию</string>
     <string name="learning_leave">Выйти</string>
+    <string name="learning_session_expired_title">Сессия больше не активна</string>
+    <string name="learning_session_expired_message">В этом классе уже началась другая сессия или был сброшен прогресс. Начни новую сессию.</string>
     <string name="learning_text_placeholder">Введи ответ</string>
     <string name="learning_match_for">Выбери пару для «%1$s»</string>
     <string name="learning_correct">Верно</string>

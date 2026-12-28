@@ -102,10 +102,13 @@ class LearningViewModelTest {
                 }
             }
             viewModel.answer(AnswerAction.Confirm)
+            viewModel.answer(AnswerAction.Confirm)
+            viewModel.answer(AnswerAction.Next)
+            assertNull(viewModel.state.value.current?.confirmation)
+            runCurrent()
             val confirmation = requireNotNull(viewModel.state.value.current?.confirmation)
             assertEquals(question.explanation, confirmation.explanation)
             assertEquals(question.id, viewModel.state.value.current?.question?.id)
-            runCurrent()
             viewModel.answer(AnswerAction.Choose("b"))
             viewModel.answer(AnswerAction.Confirm)
             assertEquals(confirmation, viewModel.state.value.current?.confirmation)
@@ -167,11 +170,13 @@ class LearningViewModelTest {
         viewModel.answer(AnswerAction.Confirm)
         runCurrent()
         assertTrue(viewModel.state.value.storageError)
+        assertNull(viewModel.state.value.current?.confirmation)
         viewModel.onEvent(LearningEvent.Back)
         assertFalse(viewModel.state.value.confirmExit)
         viewModel.onEvent(LearningEvent.RetryStorage)
         runCurrent()
         assertFalse(viewModel.state.value.storageError)
+        assertNotNull(viewModel.state.value.current?.confirmation)
         viewModel.onEvent(LearningEvent.Back)
         viewModel.onEvent(LearningEvent.LeaveSession)
         assertEquals(1, progress.read(1).answers.single().answered)
@@ -184,6 +189,49 @@ class LearningViewModelTest {
         assertTrue(restored.state.value.confirmReset)
         restored.onEvent(LearningEvent.ResetProgress)
         runCurrent()
+        assertTrue(progress.read(1).answers.isEmpty())
+    }
+
+    @Test
+    fun aSessionSupersededByAnotherStartDoesNotShowConfirmation() = withMain {
+        val progress = MemoryProgress()
+        val viewModel = enterDirection(progress)
+        viewModel.onEvent(LearningEvent.Prepare("single"))
+        viewModel.onEvent(LearningEvent.Start)
+        runCurrent()
+        progress.beginSession(1)
+        viewModel.answer(AnswerAction.Choose("a"))
+        viewModel.answer(AnswerAction.Confirm)
+        runCurrent()
+
+        assertEquals(Route.DIRECTIONS, viewModel.state.value.route)
+        assertTrue(viewModel.state.value.sessionExpired)
+        assertNull(viewModel.state.value.current)
+        assertTrue(progress.read(1).answers.isEmpty())
+        viewModel.onEvent(LearningEvent.Back)
+        assertFalse(viewModel.state.value.sessionExpired)
+        assertEquals(Direction.WORD, viewModel.state.value.direction)
+    }
+
+    @Test
+    fun aSessionInvalidatedByResetDoesNotShowAResult() = withMain {
+        val progress = MemoryProgress()
+        val viewModel = enterDirection(progress)
+        viewModel.onEvent(LearningEvent.Prepare("single"))
+        viewModel.onEvent(LearningEvent.Start)
+        runCurrent()
+        viewModel.answer(AnswerAction.Choose("a"))
+        viewModel.answer(AnswerAction.Confirm)
+        runCurrent()
+        assertNotNull(viewModel.state.value.current?.confirmation)
+        progress.reset(1)
+        viewModel.answer(AnswerAction.Next)
+        runCurrent()
+
+        assertEquals(Route.DIRECTIONS, viewModel.state.value.route)
+        assertTrue(viewModel.state.value.sessionExpired)
+        assertNull(viewModel.state.value.summary)
+        assertNull(progress.read(1).lastResult)
         assertTrue(progress.read(1).answers.isEmpty())
     }
 

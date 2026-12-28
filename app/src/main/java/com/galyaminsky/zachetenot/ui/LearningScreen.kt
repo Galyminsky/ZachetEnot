@@ -43,7 +43,7 @@ import com.galyaminsky.zachetenot.ui.theme.InfoContainer
 internal fun LearningScreen(state: LearningState, onEvent: (LearningEvent) -> Unit) {
     val back = { onEvent(LearningEvent.Back) }
     BackHandler(
-        enabled = state.storageBusy || state.storageError ||
+        enabled = state.storageBusy || state.storageError || state.sessionExpired ||
             (state.route != Route.HOME && (state.route != Route.CLASS || state.grade != null)),
         onBack = back
     )
@@ -192,6 +192,19 @@ internal fun LearningScreen(state: LearningState, onEvent: (LearningEvent) -> Un
             heroColor = InfoContainer,
             secondaryLabel = if (state.storageErrorDismissible) stringResource(R.string.progress_cancel) else null,
             onSecondary = { onEvent(LearningEvent.DismissStorageError) }
+        )
+    }
+    if (state.sessionExpired) {
+        val dismiss = { onEvent(LearningEvent.DismissSessionExpired) }
+        StateDialog(
+            illustration = R.drawable.ic_dialog_exit,
+            badge = stringResource(R.string.nav_progress),
+            title = stringResource(R.string.learning_session_expired_title),
+            message = stringResource(R.string.learning_session_expired_message),
+            primaryLabel = stringResource(R.string.learning_directions),
+            onPrimary = dismiss,
+            onDismiss = dismiss,
+            heroColor = InfoContainer
         )
     }
 }

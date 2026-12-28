@@ -67,7 +67,8 @@ internal data class LearningState(
     val progress: ProgressMetrics? = null,
     val storageBusy: Boolean = true,
     val storageError: Boolean = false,
-    val storageErrorDismissible: Boolean = false
+    val storageErrorDismissible: Boolean = false,
+    val sessionExpired: Boolean = false
 )
 
 internal sealed interface LearningEvent {
@@ -90,6 +91,7 @@ internal sealed interface LearningEvent {
     data object ResetProgress : LearningEvent
     data object RetryStorage : LearningEvent
     data object DismissStorageError : LearningEvent
+    data object DismissSessionExpired : LearningEvent
 }
 
 internal sealed interface AnswerAction {
@@ -134,6 +136,12 @@ internal class LearningViewModel(
             if (event == LearningEvent.DismissStorageError && current.storageErrorDismissible) {
                 retryStorage = null
                 mutableState.value = current.copy(storageError = false, storageErrorDismissible = false)
+            }
+            return
+        }
+        if (current.sessionExpired) {
+            if (event == LearningEvent.DismissSessionExpired || event == LearningEvent.Back) {
+                mutableState.value = current.copy(sessionExpired = false)
             }
             return
         }
@@ -202,7 +210,7 @@ internal class LearningViewModel(
                     mutableState.value = state.value.copy(summary = null)
                 }
             }
-            LearningEvent.RetryStorage, LearningEvent.DismissStorageError -> Unit
+            LearningEvent.RetryStorage, LearningEvent.DismissStorageError, LearningEvent.DismissSessionExpired -> Unit
         }
     }
 
@@ -235,6 +243,14 @@ internal class LearningViewModel(
         val current = state.value
         val grade = current.grade ?: return
         mutableState.value = current.copy(progress = progress.metrics(grade, content?.questions))
+    }
+
+    private fun applySessionProgress(progress: GradeProgress, number: Long): Boolean {
+        updateProgress(progress)
+        if (progress.session == number) return true
+        backToDirections()
+        mutableState.value = state.value.copy(summary = null, sessionExpired = true)
+        return false
     }
 
     private fun load(grade: Int, route: Route) {
@@ -303,12 +319,16 @@ internal class LearningViewModel(
             AnswerAction.Confirm -> if (screen.canConfirm) {
                 val answer = requireNotNull(screen.draft)
                 val confirmation = active.submitAnswer(answer)
-                mutableState.value = current.copy(current = screen.copy(confirmation = confirmation, selectedLeftId = null))
                 val timestamp = System.currentTimeMillis()
                 val direction = requireNotNull(screen.question.direction)
                 val number = sessionNumber
                 storage(dismissible = false) {
-                    updateProgress(progressRepository.record(confirmation.grade, number, confirmation, direction, timestamp))
+                    val progress = progressRepository.record(confirmation.grade, number, confirmation, direction, timestamp)
+                    if (applySessionProgress(progress, number)) {
+                        mutableState.value = state.value.copy(
+                            current = screen.copy(confirmation = confirmation, selectedLeftId = null)
+                        )
+                    }
                 }
             }
             AnswerAction.Next -> if (screen.confirmation != null) {
@@ -317,11 +337,13 @@ internal class LearningViewModel(
                     val grade = requireNotNull(current.grade)
                     val number = sessionNumber
                     storage(dismissible = false) {
-                        updateProgress(progressRepository.finish(
+                        val progress = progressRepository.finish(
                             grade, number, LastResult(summary.result.correctCount, summary.result.totalCount)
-                        ))
-                        session = null
-                        mutableState.value = state.value.copy(route = Route.RESULT, current = null, summary = summary)
+                        )
+                        if (applySessionProgress(progress, number)) {
+                            session = null
+                            mutableState.value = state.value.copy(route = Route.RESULT, current = null, summary = summary)
+                        }
                     }
                 } else {
                     active.moveToNext()
