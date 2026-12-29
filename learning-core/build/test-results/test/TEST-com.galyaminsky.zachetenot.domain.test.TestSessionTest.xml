@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.galyaminsky.zachetenot.domain.test.TestSessionTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-28T18:26:52.276Z" hostname="KOMPUTER" time="0.011">
+<testsuite name="com.galyaminsky.zachetenot.domain.test.TestSessionTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-29T10:03:48.590Z" hostname="KOMPUTER" time="0.013">
   <properties/>
   <testcase name="unknown ID is confirmed as wrong and cannot be confirmed again" classname="com.galyaminsky.zachetenot.domain.test.TestSessionTest" time="0.002"/>
-  <testcase name="finish distinguishes wrong and unconfirmed outcomes and is idempotent" classname="com.galyaminsky.zachetenot.domain.test.TestSessionTest" time="0.005"/>
+  <testcase name="finish distinguishes wrong and unconfirmed outcomes and is idempotent" classname="com.galyaminsky.zachetenot.domain.test.TestSessionTest" time="0.006"/>
   <testcase name="session rejects duplicate question IDs" classname="com.galyaminsky.zachetenot.domain.test.TestSessionTest" time="0.001"/>
   <testcase name="confirmation saves the exact answer points and explanation without advancing" classname="com.galyaminsky.zachetenot.domain.test.TestSessionTest" time="0.002"/>
   <testcase name="advancing before confirmation or past the last question is rejected" classname="com.galyaminsky.zachetenot.domain.test.TestSessionTest" time="0.001"/>

@@ -1,6 +1,5 @@
 package com.galyaminsky.zachetenot.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,6 +9,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.galyaminsky.zachetenot.ui.theme.*
 
 data class MistakeUi(
@@ -28,19 +29,23 @@ data class MistakeUi(
 fun MistakeCard(mistake: MistakeUi, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.fillMaxWidth().enotSurface(color = Surface,
-            border = BorderStroke(width = Dimens.BorderWidth, color = Border), shadows = EnotShadows.Card)
+            shadows = EnotShadows.Subtle)
             .padding(Dimens.Space16),
         verticalArrangement = Arrangement.spacedBy(Dimens.Space12),
     ) {
-        Text(text = mistake.questionLabel, style = EnotTypography.CaptionEmphasis, color = Primary)
-        Text(text = mistake.questionText, style = EnotTypography.TaskBody, color = TextPrimary)
+        Text(text = mistake.questionLabel, style = EnotTypography.CaptionEmphasis, color = Primary,
+            modifier = Modifier.semantics { heading() })
+        Text(text = mistake.questionText, style = EnotTypography.ReviewTitle, color = TextPrimary)
         if (mistake.material.isNotBlank()) {
-            HorizontalDivider(color = Border)
-            Text(text = mistake.material, style = EnotTypography.ReviewBody, color = TextPrimary)
+            TrainingMaterial(material = mistake.material)
         }
         AnswerBlock(title = mistake.yourAnswerLabel, answer = mistake.yourAnswer, ink = Error, background = ErrorContainer)
         AnswerBlock(title = mistake.correctLabel, answer = mistake.correctAnswer, ink = Success, background = SuccessContainer)
-        AnswerBlock(title = mistake.ruleTitle, answer = mistake.ruleText, ink = Primary, background = Selected)
+        if (mistake.ruleText.isNotBlank()) {
+            HorizontalDivider(color = Border)
+            Text(text = mistake.ruleTitle, style = EnotTypography.CompactAction, color = Primary)
+            Text(text = mistake.ruleText, style = EnotTypography.TaskBody, color = TextPrimary)
+        }
     }
 }
 
@@ -48,7 +53,7 @@ fun MistakeCard(mistake: MistakeUi, modifier: Modifier = Modifier) {
 private fun AnswerBlock(title: String, answer: String, ink: Color, background: Color) {
     Column(modifier = Modifier.fillMaxWidth().enotSurface(color = background, radius = EnotRadius.Input)
         .padding(Dimens.Space12), verticalArrangement = Arrangement.spacedBy(Dimens.Space4)) {
-        Text(text = title, style = EnotTypography.Supporting, color = ink)
+        Text(text = title, style = EnotTypography.CompactAction, color = ink)
         Text(text = answer, style = EnotTypography.ReviewBody, color = TextPrimary)
     }
 }

@@ -2,6 +2,7 @@ package com.galyaminsky.zachetenot.domain.test
 
 import com.galyaminsky.zachetenot.domain.model.Answer
 import com.galyaminsky.zachetenot.domain.model.QuestionTask
+import java.text.Normalizer
 
 object AnswerEvaluator {
     fun score(task: QuestionTask, answer: Answer): Int {
@@ -27,7 +28,10 @@ object AnswerEvaluator {
 
         return task.fields.all { field ->
             val value = valuesById[field.id] ?: return@all false
-            value.trim(' ') in field.acceptedAnswers
+            val normalizedValue = Normalizer.normalize(value.trim(' '), Normalizer.Form.NFC)
+            field.acceptedAnswers.any { expected ->
+                normalizedValue == Normalizer.normalize(expected, Normalizer.Form.NFC)
+            }
         }
     }
 }

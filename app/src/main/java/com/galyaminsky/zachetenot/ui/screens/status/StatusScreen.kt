@@ -21,6 +21,7 @@ import com.galyaminsky.zachetenot.ui.StudyPage
 import com.galyaminsky.zachetenot.ui.components.AppButton
 import com.galyaminsky.zachetenot.ui.components.AppButtonStyle
 import com.galyaminsky.zachetenot.ui.components.VariantHeader
+import com.galyaminsky.zachetenot.ui.components.enotSurface
 import com.galyaminsky.zachetenot.ui.theme.*
 
 @Composable
@@ -43,7 +44,9 @@ internal fun ContentStatusPanel(status: ContentStatus, onRetry: () -> Unit, onSe
     })
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.Space16)
+            modifier = Modifier.fillMaxWidth()
+                .enotSurface(color = if (status == ContentStatus.ERROR) ErrorContainer else Selected)
+                .padding(Dimens.Space16)
                 .semantics { liveRegion = LiveRegionMode.Polite },
             verticalArrangement = Arrangement.spacedBy(Dimens.Space12),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -55,12 +58,12 @@ internal fun ContentStatusPanel(status: ContentStatus, onRetry: () -> Unit, onSe
                 CircularProgressIndicator(color = Primary, trackColor = ProgressTrack)
             } else {
                 Image(painter = painterResource(R.drawable.raccoon_thinking), contentDescription = null,
-                    modifier = Modifier.size(Dimens.StatusArtWidth, Dimens.StatusArtHeight), contentScale = ContentScale.Fit)
+                    modifier = Modifier.size(Dimens.HeroIllustrationWidth, Dimens.HeroIllustrationHeight), contentScale = ContentScale.Fit)
             }
         }
         if (status == ContentStatus.UNAVAILABLE) {
-            Text(text = stringResource(R.string.learning_content_installed), style = EnotTypography.BodySmall,
-                color = TextSecondary)
+            Text(text = stringResource(R.string.learning_content_installed), style = EnotTypography.Body,
+                color = TextPrimary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
         if (status == ContentStatus.ERROR) {
             AppButton(text = stringResource(R.string.learning_reload), onClick = onRetry, modifier = Modifier.fillMaxWidth())

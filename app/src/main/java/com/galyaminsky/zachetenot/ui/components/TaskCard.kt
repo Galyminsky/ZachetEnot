@@ -1,22 +1,21 @@
 package com.galyaminsky.zachetenot.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.galyaminsky.zachetenot.ui.theme.Accent
-import com.galyaminsky.zachetenot.ui.theme.Border
-import com.galyaminsky.zachetenot.ui.theme.Dimens
-import com.galyaminsky.zachetenot.ui.theme.EnotShadows
-import com.galyaminsky.zachetenot.ui.theme.EnotTypography
-import com.galyaminsky.zachetenot.ui.theme.Primary
-import com.galyaminsky.zachetenot.ui.theme.Surface
-import com.galyaminsky.zachetenot.ui.theme.TextPrimary
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.galyaminsky.zachetenot.R
+import com.galyaminsky.zachetenot.ui.theme.*
 
 @Composable
 fun TaskCard(label: String, text: String, modifier: Modifier = Modifier, material: String = "") {
@@ -26,6 +25,80 @@ fun TaskCard(label: String, text: String, modifier: Modifier = Modifier, materia
         Text(text = text, style = EnotTypography.TaskBody, color = TextPrimary)
         if (material.isNotBlank()) {
             HorizontalDivider(color = Border)
+            Text(text = material, style = EnotTypography.TaskBody, color = TextPrimary)
+        }
+    }
+}
+
+@Composable
+internal fun TrainingMaterial(material: String) {
+    val glossaryStart = glossaryMarker.find(material)?.range?.first
+    val glossary = glossaryStart?.let(material::substring)
+    val headingEnd = glossary?.indexOf(". ") ?: -1
+    if (glossary == null || headingEnd < 0) {
+        TrainingMaterialPanel(material = material)
+        return
+    }
+    val introduction = material.substring(0, requireNotNull(glossaryStart)).trimEnd()
+    if (introduction.isNotEmpty()) TrainingMaterialPanel(material = introduction)
+    TrainingMaterialPanel(
+        material = glossary.substring(headingEnd + 2),
+        glossaryHeading = glossary.substring(0, headingEnd + 1),
+    )
+}
+
+private val glossaryMarker = Regex("Учебный мини[-‑]словарь", RegexOption.IGNORE_CASE)
+private val glossaryEntryBreak = Regex("(?<=\\.)\\s+(?=\\p{Lu})")
+
+@Composable
+private fun TrainingMaterialPanel(material: String, glossaryHeading: String? = null) {
+    val rows = material.lineSequence().map { it.split('|') }.toList()
+    val columns = rows.first().size
+    val isTable = rows.size > 1 && columns > 1 && rows.all { it.size == columns }
+    Column(
+        modifier = Modifier.fillMaxWidth().enotSurface(color = if (glossaryHeading == null) Selected else Warm, radius = EnotRadius.Input)
+            .padding(Dimens.Space12),
+        verticalArrangement = Arrangement.spacedBy(Dimens.Space8),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Space8), verticalAlignment = Alignment.CenterVertically) {
+            if (glossaryHeading != null) {
+                Icon(painter = painterResource(R.drawable.ic_book_open), contentDescription = null,
+                    tint = WarmInk, modifier = Modifier.size(Dimens.Icon))
+            }
+            Text(text = glossaryHeading ?: stringResource(R.string.learning_material), style = EnotTypography.CompactAction,
+                color = if (glossaryHeading == null) Primary else WarmInk, modifier = Modifier.semantics { heading() })
+        }
+        if (glossaryHeading != null) {
+            material.split(glossaryEntryBreak).forEachIndexed { index, entry ->
+                if (index > 0) HorizontalDivider(color = Border)
+                Text(text = entry, style = EnotTypography.TaskBody, color = TextPrimary)
+            }
+        } else if (isTable) {
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val stack = maxWidth / columns < 112.dp * LocalDensity.current.fontScale
+                Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
+                    rows.forEachIndexed { index, cells ->
+                        if (stack) {
+                            if (index > 0) {
+                                if (index > 1) HorizontalDivider(color = ProgressTrack)
+                                cells.forEachIndexed { column, cell ->
+                                    Text(text = rows.first()[column].trim(), style = EnotTypography.Link, color = Primary)
+                                    Text(text = cell.trim(), style = EnotTypography.BodyLarge, color = TextPrimary)
+                                }
+                            }
+                        } else {
+                            if (index > 0) HorizontalDivider(color = ProgressTrack)
+                            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
+                                cells.forEach { cell ->
+                                    Text(text = cell.trim(), style = if (index == 0) EnotTypography.BodyStrong else EnotTypography.Body,
+                                        color = TextPrimary, modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
             Text(text = material, style = EnotTypography.TaskBody, color = TextPrimary)
         }
     }

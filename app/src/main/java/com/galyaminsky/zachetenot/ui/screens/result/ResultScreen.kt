@@ -46,9 +46,13 @@ fun ResultScreen(
         else -> R.string.learning_result_some_correct
     })
     StudyPage(modifier = modifier) {
-        VariantHeader(label = contextLine)
-        Text(text = stringResource(R.string.learning_result_title), style = EnotTypography.ScreenTitle,
-            color = TextPrimary, modifier = Modifier.semantics { heading() })
+        FlowRow(modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+            Text(text = stringResource(R.string.learning_result_title), style = EnotTypography.SectionTitle,
+                color = TextPrimary, modifier = Modifier.semantics { heading() })
+            InfoChip(text = contextLine)
+        }
+        Text(text = title, style = EnotTypography.BodyStrong, color = TextSecondary)
         Column(
             modifier = Modifier.fillMaxWidth().enotSurface(color = bannerColor, shadows = EnotShadows.Card)
                 .padding(Dimens.Space16),
@@ -56,13 +60,12 @@ fun ResultScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Image(painter = painterResource(artwork), contentDescription = null, contentScale = ContentScale.Fit,
-                modifier = Modifier.size(Dimens.StatusArtWidth, Dimens.StatusArtHeight))
-            Text(text = title, style = EnotTypography.Title, color = TextPrimary, textAlign = TextAlign.Center)
-            Text(text = message, style = EnotTypography.BodyStrong, color = TextPrimary, textAlign = TextAlign.Center)
+                modifier = Modifier.size(Dimens.StatusArtWidth, Dimens.HeroIllustrationHeight * 1.5f))
             Text(text = stringResource(R.string.learning_result_correct_total, result.correctCount, result.totalCount),
-                style = EnotTypography.SectionTitle, color = if (allCorrect) Success else Primary, textAlign = TextAlign.Center)
-            Text(text = stringResource(R.string.learning_result_error_total, result.incorrectCount), style = EnotTypography.Body,
-                color = TextSecondary, textAlign = TextAlign.Center)
+                style = EnotTypography.Display, color = if (allCorrect) Success else Primary, textAlign = TextAlign.Center)
+            Text(text = stringResource(R.string.learning_result_error_total, result.incorrectCount),
+                style = EnotTypography.BodyStrong, color = TextPrimary, textAlign = TextAlign.Center)
+            Text(text = message, style = EnotTypography.TaskBody, color = TextPrimary, textAlign = TextAlign.Center)
         }
         if (result.incorrectCount > 0) {
             AppButton(text = stringResource(R.string.learning_review_errors), onClick = onReview,

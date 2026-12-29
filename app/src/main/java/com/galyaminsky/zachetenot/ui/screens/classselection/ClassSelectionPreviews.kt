@@ -13,9 +13,18 @@ private fun SelectedClassPreview() {
 }
 
 @Preview(name = "Первый выбор класса", widthDp = 390, heightDp = 780)
+@Preview(name = "Первый выбор класса · планшет", widthDp = 720, heightDp = 920)
 @Composable
 private fun UnselectedClassPreview() {
     ZachetEnotTheme {
         ClassSelectionScreen(selectedGrade = null, onGradeSelected = {})
     }
+}
+
+@Preview(name = "Старт · альбомный экран", widthDp = 720, heightDp = 360)
+@Preview(name = "Старт · крупный текст", widthDp = 320, heightDp = 640, fontScale = 1.6f)
+@Preview(name = "Новый запуск · класс сохранён", widthDp = 390, heightDp = 780)
+@Composable
+private fun ReturningClassPreview() {
+    ZachetEnotTheme { ClassSelectionScreen(selectedGrade = 3, onGradeSelected = {}) }
 }

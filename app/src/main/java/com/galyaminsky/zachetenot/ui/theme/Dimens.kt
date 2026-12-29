@@ -37,13 +37,11 @@ object Dimens {
     val StatusArtHeight = 210.dp
     val DialogMaxWidth = 354.dp
     val AboutMaxWidth = 370.dp
-    val AboutSoundIcon = 60.dp
     val AboutButtonHeight = 61.dp
     val AboutButtonTop = 26.dp
     val ProgressHeight = 10.dp
 
-    // The bottom navigation panel is sourced from SpeakEnot.
-    val NavWideThreshold = 390.dp
+    // Navigation geometry comes from SpeakEnot. The panel uses the page background.
     val NavPanelHeight = 64.dp
     val NavMarkerWidth = Space16
     val NavMarkerHeight = 3.dp

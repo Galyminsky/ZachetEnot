@@ -6,12 +6,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Scaffold
@@ -21,6 +27,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.galyaminsky.zachetenot.ContentStatus
 import com.galyaminsky.zachetenot.LearningEvent
 import com.galyaminsky.zachetenot.LearningState
@@ -49,11 +57,11 @@ internal fun LearningScreen(state: LearningState, onEvent: (LearningEvent) -> Un
     val catalogState = rememberSaveableStateHolder()
     BackHandler(
         enabled = state.storageBusy || state.storageError || state.sessionExpired ||
-            (state.route != Route.HOME && (state.route != Route.CLASS || state.grade != null)),
+            (state.route != Route.HOME && (state.route != Route.CLASS || state.classReturnRoute != null)),
         onBack = back
     )
     val gradeLabel = state.grade?.let { stringResource(R.string.learning_grade, it) }.orEmpty()
-    val sessionLabel = state.topic?.title ?: state.direction?.let { directionLabel(it) }.orEmpty()
+    val sessionLabel = state.section?.title ?: state.direction?.let { directionLabel(it) }.orEmpty()
     Scaffold(
         containerColor = Background,
         bottomBar = {
@@ -62,11 +70,12 @@ internal fun LearningScreen(state: LearningState, onEvent: (LearningEvent) -> Un
                     items = listOf(
                         NavItem(stringResource(R.string.home_nav_home), R.drawable.ic_lucide_house),
                         NavItem(stringResource(R.string.nav_progress), R.drawable.ic_lucide_chart_no_axes_column),
-                        NavItem(stringResource(R.string.nav_settings), R.drawable.ic_settings)
+                        NavItem(stringResource(R.string.nav_settings), R.drawable.ic_lucide_settings)
                     ),
                     selectedIndex = mainRoutes.indexOf(state.route),
                     onSelect = { onEvent(LearningEvent.OpenTab(mainRoutes[it])) },
                     modifier = Modifier.navigationBarsPadding()
+                        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
                 )
             }
         }
@@ -74,23 +83,24 @@ internal fun LearningScreen(state: LearningState, onEvent: (LearningEvent) -> Un
         val modifier = Modifier.padding(insets).consumeWindowInsets(insets)
         key(state.route) {
             when (state.route) {
-                Route.CLASS -> if (state.storageBusy && state.grade == null) {
+                Route.CLASS -> if (state.storageBusy) {
                     StatusScreen(ContentStatus.LOADING, gradeLabel, onRetry = {}, modifier = modifier)
                 } else ClassSelectionScreen(
                     selectedGrade = state.grade,
                     onGradeSelected = { onEvent(LearningEvent.SelectGrade(it)) },
                     modifier = modifier,
-                    onBack = back.takeIf { state.grade != null },
+                    onBack = back.takeIf { state.classReturnRoute != null },
                 )
                 Route.HOME -> catalogState.SaveableStateProvider("home-${state.grade}") {
                     HomeScreen(
                         gradeLabel = gradeLabel,
                         status = state.contentStatus,
                         lastResult = state.progress?.lastResult,
-                        lastLesson = state.lastLesson,
+                        lastLesson = state.visibleLastLesson,
                         onDirection = { onEvent(LearningEvent.SelectDirection(it)) },
                         onReload = { onEvent(LearningEvent.Reload) },
                         onSettings = { onEvent(LearningEvent.OpenTab(Route.SETTINGS)) },
+                        onChangeGrade = { onEvent(LearningEvent.ChangeGrade) },
                         modifier = modifier,
                         canStart = !state.storageBusy,
                         onRepeat = if (state.canRepeatLastLesson) {
@@ -100,10 +110,12 @@ internal fun LearningScreen(state: LearningState, onEvent: (LearningEvent) -> Un
                 }
                 Route.TOPICS -> state.direction?.let { direction ->
                     catalogState.SaveableStateProvider("topics-${state.grade}-${direction.name}") {
+                        val catalogue = state.directions.firstOrNull { it.direction == direction }
                         TopicSelectionScreen(
                             gradeLabel = gradeLabel,
                             direction = direction,
-                            topics = state.directions.firstOrNull { it.direction == direction }?.topics.orEmpty(),
+                            sections = catalogue?.sections.orEmpty(),
+                            hasDirectionLesson = catalogue?.canStart == true,
                             onStart = { onEvent(LearningEvent.StartLesson(it)) },
                             onBack = back,
                             modifier = modifier,
@@ -113,7 +125,7 @@ internal fun LearningScreen(state: LearningState, onEvent: (LearningEvent) -> Un
                 }
                 Route.PROGRESS -> ProgressScreen(
                     gradeLabel = gradeLabel, progress = state.progress,
-                    lastLesson = state.lastLesson,
+                    lastLesson = state.visibleLastLesson,
                     loading = state.storageBusy, error = state.storageError, modifier = modifier
                 )
                 Route.SETTINGS -> SettingsScreen(
@@ -129,12 +141,14 @@ internal fun LearningScreen(state: LearningState, onEvent: (LearningEvent) -> Un
                         TrainingScreen(
                             state = question,
                             contextLine = gradeLabel,
-                            sessionLabel = sessionLabel,
+                            sessionLabel = state.directions.firstOrNull { it.direction == state.direction }
+                                ?.sections?.firstOrNull { question.question.id in it.questionIds }?.title ?: sessionLabel,
                             onExit = back,
                             onAction = { onEvent(LearningEvent.QuestionAction(question.question.id, it)) },
                             modifier = modifier,
                             saving = state.storageBusy,
                             saveError = state.storageError,
+                            compact = true,
                         )
                     }
                 }
@@ -220,17 +234,22 @@ internal fun LearningScreen(state: LearningState, onEvent: (LearningEvent) -> Un
 }
 
 @Composable
-internal fun StudyPage(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun StudyPage(
+    modifier: Modifier = Modifier,
+    minContentHeight: Dp = 0.dp,
+    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(Dimens.Space16),
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Box(
         modifier = modifier.fillMaxSize().background(color = Background),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(
             modifier = Modifier.widthIn(max = Dimens.ContentMaxWidth).fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState()).heightIn(min = minContentHeight)
                 .padding(start = Dimens.ScreenHorizontalPadding, end = Dimens.ScreenHorizontalPadding,
                     top = Dimens.Space8, bottom = Dimens.Space24),
-            verticalArrangement = Arrangement.spacedBy(Dimens.Space16),
+            verticalArrangement = verticalArrangement,
             content = content,
         )
     }

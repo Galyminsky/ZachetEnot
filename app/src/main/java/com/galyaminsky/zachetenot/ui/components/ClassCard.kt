@@ -1,6 +1,5 @@
 package com.galyaminsky.zachetenot.ui.components
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
@@ -13,6 +12,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import com.galyaminsky.zachetenot.R
 import com.galyaminsky.zachetenot.ui.theme.*
 
@@ -20,7 +20,6 @@ import com.galyaminsky.zachetenot.ui.theme.*
 fun ClassCard(
     grade: Int,
     state: SelectionState,
-    @DrawableRes illustration: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -37,22 +36,26 @@ fun ClassCard(
                 shadows = EnotShadows.Subtle,
             )
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(Dimens.Space16),
-        verticalArrangement = Arrangement.spacedBy(Dimens.Space8),
+            .padding(Dimens.Space12),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Dimens.Space8, Alignment.CenterVertically),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.Space8),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(text = stringResource(R.string.learning_grade, grade), style = EnotTypography.AboutBrandTitle,
-                color = if (selected) Primary else TextPrimary, modifier = Modifier.weight(1f))
-            SelectionIndicator(state = state)
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Image(
+                painter = painterResource(when (grade) {
+                    1 -> R.drawable.raccoon_smile
+                    2 -> R.drawable.raccoon_levels
+                    3 -> R.drawable.raccoon_welcome
+                    else -> R.drawable.raccoon_book_star
+                }),
+                contentDescription = null,
+                modifier = Modifier.align(Alignment.Center)
+                    .size(Dimens.HeroIllustrationWidth, Dimens.HeroIllustrationHeight),
+                contentScale = ContentScale.Fit,
+            )
+            if (selected) SelectionIndicator(state = state, modifier = Modifier.align(Alignment.TopEnd))
         }
-        Image(
-            painter = painterResource(illustration), contentDescription = null,
-            modifier = Modifier.align(Alignment.CenterHorizontally).size(Dimens.HeroIllustrationWidth, Dimens.HeroIllustrationHeight),
-            contentScale = ContentScale.Fit,
-        )
+        Text(text = stringResource(R.string.learning_grade, grade), style = EnotTypography.SectionTitle,
+            color = if (selected) Primary else TextPrimary, textAlign = TextAlign.Center)
     }
 }

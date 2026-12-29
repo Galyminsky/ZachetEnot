@@ -10,12 +10,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -27,6 +30,7 @@ internal fun DialogPanel(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     maxWidth: Dp = Dimens.DialogMaxWidth,
+    footer: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -37,13 +41,23 @@ internal fun DialogPanel(
                 setDimAmount(Scrim.alpha)
             }
         }
-        Column(
-            modifier = modifier.padding(Dimens.Space24).widthIn(max = maxWidth).fillMaxWidth()
-                .enotSurface(color = Surface, border = BorderStroke(width = Dimens.BorderWidth, color = Border), shadows = EnotShadows.Dialog)
-                .semantics { paneTitle = title }.verticalScroll(rememberScrollState()).padding(Dimens.Space24),
-            verticalArrangement = Arrangement.spacedBy(Dimens.Space12),
-            content = content,
-        )
+        val surface = modifier.padding(Dimens.Space16).widthIn(max = maxWidth).fillMaxWidth()
+            .enotSurface(color = Surface, border = BorderStroke(width = Dimens.BorderWidth, color = Border), shadows = EnotShadows.Dialog)
+            .semantics { paneTitle = title }
+        val shortWindow = LocalConfiguration.current.screenHeightDp.dp < Dimens.DialogMaxWidth * LocalDensity.current.fontScale
+        if (footer == null || shortWindow) {
+            Column(modifier = surface.verticalScroll(rememberScrollState()).padding(Dimens.Space24),
+                verticalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
+                content()
+                footer?.invoke()
+            }
+        } else {
+            Column(modifier = surface.padding(horizontal = Dimens.Space24, vertical = Dimens.Space18)) {
+                Column(modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.Space8), content = content)
+                footer()
+            }
+        }
     }
 }
 

@@ -2,6 +2,7 @@ package com.galyaminsky.zachetenot.ui.screens.settings
 
 import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,12 +17,16 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.galyaminsky.zachetenot.R
-import com.galyaminsky.zachetenot.ui.components.AppButton
-import com.galyaminsky.zachetenot.ui.components.AppButtonStyle
+import com.galyaminsky.zachetenot.ui.components.TopicCard
+import com.galyaminsky.zachetenot.ui.components.enotSurface
 import com.galyaminsky.zachetenot.ui.screens.AboutTemplate
 import com.galyaminsky.zachetenot.ui.screens.SettingsTemplate
+import com.galyaminsky.zachetenot.ui.theme.Dimens
+import com.galyaminsky.zachetenot.ui.theme.EnotRadius
 import com.galyaminsky.zachetenot.ui.theme.EnotTypography
+import com.galyaminsky.zachetenot.ui.theme.Error
 import com.galyaminsky.zachetenot.ui.theme.Success
+import com.galyaminsky.zachetenot.ui.theme.SuccessContainer
 import com.galyaminsky.zachetenot.ui.theme.TextSecondary
 
 @Composable
@@ -34,18 +39,19 @@ fun SettingsScreen(
     resetCompleted: Boolean = false,
 ) {
     var showAbout by rememberSaveable { mutableStateOf(false) }
-    SettingsTemplate(context = gradeLabel, modifier = modifier) {
-        AppButton(text = stringResource(R.string.learning_change_grade), onClick = onGradeClick,
-            modifier = Modifier.fillMaxWidth(), style = AppButtonStyle.Secondary, enabled = enabled)
-        AppButton(text = stringResource(R.string.progress_reset), onClick = onReset,
-            modifier = Modifier.fillMaxWidth(), style = AppButtonStyle.Text, enabled = enabled,
-            trailingIcon = R.drawable.ic_lucide_trash)
+    SettingsTemplate(modifier = modifier) {
+        TopicCard(title = stringResource(R.string.learning_change_grade), description = gradeLabel,
+            leadingIcon = R.drawable.ic_lucide_graduation_cap, onClick = onGradeClick, compact = true, enabled = enabled)
+        TopicCard(title = stringResource(R.string.progress_reset), onClick = onReset,
+            leadingIcon = R.drawable.ic_lucide_trash, compact = true, accentColor = Error, enabled = enabled)
         if (resetCompleted) {
-            Text(text = stringResource(R.string.progress_reset_done, gradeLabel), style = EnotTypography.Body,
-                color = Success, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            Text(text = stringResource(R.string.progress_reset_done, gradeLabel), style = EnotTypography.Link,
+                color = Success, modifier = Modifier.fillMaxWidth()
+                    .enotSurface(color = SuccessContainer, radius = EnotRadius.Input).padding(Dimens.Space16)
+                    .semantics { liveRegion = LiveRegionMode.Polite })
         }
-        AppButton(text = stringResource(R.string.learning_about), onClick = { showAbout = true },
-            modifier = Modifier.fillMaxWidth(), style = AppButtonStyle.Secondary, enabled = enabled)
+        TopicCard(title = stringResource(R.string.learning_about), onClick = { showAbout = true },
+            leadingIcon = R.drawable.ic_lucide_info, compact = true, enabled = enabled)
     }
     if (showAbout) {
         val context = LocalContext.current
@@ -58,11 +64,12 @@ fun SettingsScreen(
             }
         }
         AboutTemplate(title = stringResource(R.string.learning_about),
+            subtitle = stringResource(R.string.learning_about_subtitle),
             description = stringResource(R.string.learning_about_description),
             close = stringResource(R.string.learning_close), onClose = { showAbout = false }) {
             if (!version.isNullOrBlank()) {
                 Text(text = stringResource(R.string.learning_about_version, version),
-                    style = EnotTypography.Label, color = TextSecondary)
+                    style = EnotTypography.BodySmall, color = TextSecondary)
             }
         }
     }

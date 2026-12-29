@@ -1,7 +1,6 @@
 package com.galyaminsky.zachetenot.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +41,7 @@ import com.galyaminsky.zachetenot.ui.theme.Primary
 import com.galyaminsky.zachetenot.ui.theme.Selected
 import com.galyaminsky.zachetenot.ui.theme.Success
 import com.galyaminsky.zachetenot.ui.theme.SuccessContainer
+import com.galyaminsky.zachetenot.ui.theme.Surface
 import com.galyaminsky.zachetenot.ui.theme.TextPrimary
 import com.galyaminsky.zachetenot.ui.theme.TextSecondary
 
@@ -63,7 +63,7 @@ fun TextAnswerField(
     var isFocused by remember { mutableStateOf(false) }
     val emphasized = isFocused || value.isNotEmpty()
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
-        Text(text = label, style = EnotTypography.Supporting, color = TextSecondary)
+        Text(text = label, style = EnotTypography.Link, color = TextPrimary)
         Row(
             modifier = Modifier.fillMaxWidth()
                 .heightIn(min = Dimens.ButtonHeight)
@@ -71,7 +71,7 @@ fun TextAnswerField(
                     color = when (correct) {
                         true -> SuccessContainer
                         false -> ErrorContainer
-                        null -> if (locked) Disabled else Selected
+                        null -> if (locked || !enabled) Disabled else if (isFocused) Selected else Surface
                     },
                     radius = EnotRadius.Input,
                     border = BorderStroke(
@@ -85,17 +85,17 @@ fun TextAnswerField(
                     shadows = if (locked) emptyList() else EnotShadows.Input,
                     innerShadows = if (locked) emptyList() else EnotShadows.InputInset,
                 )
-                .padding(horizontal = Dimens.Space16, vertical = Dimens.Space8),
+                .padding(horizontal = Dimens.Space16),
             horizontalArrangement = Arrangement.spacedBy(Dimens.Space12),
             verticalAlignment = Alignment.CenterVertically
         ) {
             BasicTextField(
                 value = value,
                 onValueChange = onValueChange,
-                modifier = Modifier.weight(1f).then(inputModifier).onFocusChanged { isFocused = it.isFocused }
+                modifier = Modifier.weight(1f).heightIn(min = Dimens.MinTouchTarget).then(inputModifier).onFocusChanged { isFocused = it.isFocused }
                     .semantics { contentDescription = label },
                 enabled = enabled && !locked,
-                singleLine = true,
+                singleLine = !locked,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = TextPrimary),
                 cursorBrush = SolidColor(Primary),
                 keyboardOptions = KeyboardOptions(imeAction = imeAction, autoCorrectEnabled = false),

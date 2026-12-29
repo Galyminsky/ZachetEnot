@@ -1,17 +1,23 @@
 package com.galyaminsky.zachetenot.ui.screens.classselection
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import com.galyaminsky.zachetenot.R
 import com.galyaminsky.zachetenot.domain.catalog.AppCatalog
 import com.galyaminsky.zachetenot.ui.StudyPage
@@ -31,23 +37,30 @@ fun ClassSelectionScreen(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
 ) {
-    StudyPage(modifier = modifier) {
-        VariantHeader()
-        if (onBack != null) BackButton(onClick = onBack)
-        Text(text = stringResource(R.string.figma_class_title), style = EnotTypography.ScreenTitle, color = TextPrimary)
-        Text(text = stringResource(R.string.figma_class_subtitle), style = EnotTypography.TaskBody, color = TextSecondary)
-        Column(modifier = Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
-            AppCatalog.grades.chunked(2).forEach { grades ->
-                Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
-                    grades.forEach { grade ->
-                        ClassCard(
-                            grade = grade,
-                            state = if (grade == selectedGrade) SelectionState.Selected else SelectionState.Default,
-                            illustration = R.drawable.raccoon_levels,
-                            onClick = { onGradeSelected(grade) },
-                            modifier = Modifier.weight(1f).fillMaxHeight()
-                        )
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        StudyPage(
+            minContentHeight = maxHeight,
+            verticalArrangement = Arrangement.spacedBy(Dimens.Space16, Alignment.CenterVertically),
+        ) {
+            if (onBack == null) VariantHeader() else BackButton(onClick = onBack)
+            Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Dimens.Space4)) {
+                Text(text = stringResource(R.string.figma_class_title), textAlign = TextAlign.Center, style = EnotTypography.ScreenTitle, color = TextPrimary,
+                    modifier = Modifier.semantics { heading() })
+                Text(text = stringResource(R.string.figma_class_subtitle), textAlign = TextAlign.Center, style = EnotTypography.Body, color = TextSecondary)
+            }
+            Column(modifier = Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
+                AppCatalog.grades.chunked(2).forEach { grades ->
+                    Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
+                        grades.forEach { grade ->
+                            ClassCard(
+                                grade = grade,
+                                state = if (grade == selectedGrade) SelectionState.Selected else SelectionState.Default,
+                                onClick = { onGradeSelected(grade) },
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                            )
+                        }
                     }
                 }
             }

@@ -17,7 +17,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 class AssetContentRepositoryTest {
     @Test
-    fun `merged variants expose the bank in Debug and Technical and the expert activity only in Technical`() = runTest {
+    fun `each merged variant exposes the full bank and only Technical declares the expert activity`() = runTest {
         val config = Properties()
         requireNotNull(javaClass.getResourceAsStream("/com/android/tools/test_config.properties")).use {
             config.load(it)
@@ -29,7 +29,6 @@ class AssetContentRepositoryTest {
         val android = "http://schemas.android.com/apk/res/android"
         val application = manifest.getElementsByTagName("application").item(0) as Element
         val technical = manifest.documentElement.getAttribute("package").endsWith(".technical")
-        val debuggable = application.getAttributeNS(android, "debuggable") == "true"
         val activities = application.getElementsByTagName("activity")
         val hasExpertActivity = (0 until activities.length).any { index ->
             val activity = activities.item(index) as Element
@@ -40,10 +39,6 @@ class AssetContentRepositoryTest {
         val bankFiles = File(assets, "content/cf2").list().orEmpty()
             .filter { it.endsWith("_Z87_TECH_ONLY.json") }.toSet()
         val expectedCounts = listOf(293, 330, 474, 403)
-        if (!technical && !debuggable) {
-            assertTrue("Release must exclude the Z-87 packages", bankFiles.isEmpty())
-            return@runTest
-        }
         assertEquals(expectedCounts.indices.map { "RU0${it + 1}_CF2.0.0_Z87_TECH_ONLY.json" }.toSet(), bankFiles)
 
         val repository = AssetContentRepository { path -> File(assets, path).inputStream() }
@@ -56,11 +51,25 @@ class AssetContentRepositoryTest {
             assertEquals(grade, requireNotNull(content.packageMetadata).grade)
             assertEquals(count, content.questions.size)
             assertEquals(4, content.questions.map { it.task::class }.toSet().size)
-            Direction.entries.forEach { direction ->
-                val available = content.questions.count { it.direction == direction }
-                val session = requireNotNull(TestEngine().startSession(content.questions, grade, direction))
-                assertEquals(minOf(10, available), session.questions.size)
-                assertTrue(session.questions.all { it.grade == grade && it.direction == direction })
+            val catalogue = studyCatalog(grade, content.questions)
+            assertEquals(Direction.entries.toList(), catalogue.map { it.direction })
+            val engine = TestEngine()
+            catalogue.forEach { direction ->
+                assertTrue(direction.canStart)
+                val session = requireNotNull(engine.startSession(content.questions, grade, direction.direction))
+                assertEquals(10, session.questions.map { it.id }.toSet().size)
+                assertTrue(session.questions.all { it.grade == grade && it.direction == direction.direction })
+                val visibleIds = mutableSetOf<String>()
+                val definitions = studySectionDefinitions.count { it.grade == grade && it.direction == direction.direction }
+                assertEquals(definitions, direction.sections.size)
+                direction.sections.forEach { section ->
+                    assertTrue(section.questionIds.size >= 10)
+                    assertTrue(section.questionIds.all { visibleIds.add(it) })
+                    val fromSection = requireNotNull(engine.startSession(content.questions, grade, direction.direction,
+                        questionIds = section.questionIds))
+                    assertEquals(10, fromSection.questions.map { it.id }.toSet().size)
+                    assertTrue(fromSection.questions.all { it.id in section.questionIds })
+                }
             }
             content.questions.forEach { question ->
                 assertEquals(grade, question.grade)

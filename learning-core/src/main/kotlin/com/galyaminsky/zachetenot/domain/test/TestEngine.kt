@@ -9,14 +9,15 @@ import com.galyaminsky.zachetenot.domain.progress.revision
 import kotlin.random.Random
 
 class TestEngine(private val random: Random = Random.Default) {
-    /** Returns null when there are no eligible questions. Difficulty breaks ties within each history priority. */
+    /** Returns null unless a full session can be formed. Difficulty breaks ties within each history priority. */
     fun startSession(
         bank: List<Question>,
         grade: Int,
         direction: Direction,
         topicId: String? = null,
         progress: GradeProgress = GradeProgress(),
-        targetDifficulty: Int = TestConfig.INITIAL_DIFFICULTY
+        targetDifficulty: Int = TestConfig.INITIAL_DIFFICULTY,
+        questionIds: Set<String>? = null,
     ): TestSession? {
         require(grade in 1..4) { "Grade must be between 1 and 4" }
         require(targetDifficulty in TestConfig.DIFFICULTY_LEVELS) { "Invalid target difficulty" }
@@ -24,9 +25,10 @@ class TestEngine(private val random: Random = Random.Default) {
         val classBank = bank.filter { it.grade == grade }
         val eligible = classBank.filter { question ->
             question.direction == direction &&
-                (topicId == null || question.topicId == topicId)
+                (topicId == null || question.topicId == topicId) &&
+                (questionIds == null || question.id in questionIds)
         }.distinctBy { it.id }
-        if (eligible.isEmpty()) return null
+        if (eligible.size < TestConfig.MAX_SESSION_QUESTIONS) return null
 
         val history = progress.answers.associateBy { it.revision }
         val mistakenSkills = classBank.mapNotNull { question ->

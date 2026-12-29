@@ -6,6 +6,7 @@ plugins {
 
 android {
     namespace = "com.galyaminsky.zachetenot"
+    testBuildType = providers.gradleProperty("instrumentationBuildType").getOrElse("debug")
     compileSdk {
         version = release(37)
     }
@@ -31,10 +32,6 @@ android {
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
         }
-    }
-    sourceSets.named("debug") {
-        // This assets directory contains only the shared Z-87 question bank.
-        assets.srcDir("src/technical/assets")
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11

@@ -48,15 +48,17 @@ private fun previewQuestion(task: QuestionTask, text: String, id: String, stimul
 @Composable
 private fun QuestionPreview(
     index: Int, draft: Answer? = null, confirmed: Boolean = false, selectedLeft: String? = null,
-    last: Boolean = false, saving: Boolean = false,
+    last: Boolean = false, saving: Boolean = false, material: String? = null,
 ) {
-    val question = exampleQuestions[index]
+    val example = exampleQuestions[index]
+    val question = if (material == null) example else example.copy(stimulus = material)
     val confirmation = if (confirmed) TestSession(listOf(question)).submitAnswer(requireNotNull(draft)) else null
     ZachetEnotTheme {
         TrainingScreen(
-            state = QuestionUi(question, if (last) 4 else index + 1, 4,
+            state = QuestionUi(question, if (last) 10 else index + 1, 10,
                 draft = draft, selectedLeftId = selectedLeft, confirmation = confirmation),
-            contextLine = "3 класс", sessionLabel = "Слово", onExit = {}, onAction = {}, saving = saving,
+            contextLine = "3 класс", sessionLabel = "Изменение слов по числам", onExit = {}, onAction = {},
+            saving = saving, compact = true,
         )
     }
 }
@@ -64,6 +66,14 @@ private fun QuestionPreview(
 @Preview(name = "Выбор · незаполнен", widthDp = 390, heightDp = 780)
 @Composable
 private fun ChoicePreview() = QuestionPreview(0)
+
+@Preview(name = "Выбор · отмечен", widthDp = 360, heightDp = 680)
+@Composable
+private fun SelectedChoicePreview() = QuestionPreview(0, wrongAnswers[0])
+
+@Preview(name = "Выбор · неверно", widthDp = 360, heightDp = 760)
+@Composable
+private fun WrongChoicePreview() = QuestionPreview(0, wrongAnswers[0], confirmed = true)
 
 @Preview(name = "Выбор · верный ответ", widthDp = 390, heightDp = 780)
 @Composable
@@ -73,14 +83,25 @@ private fun ChoiceCorrectPreview() = QuestionPreview(0, Answer.SingleChoice("a")
 @Composable
 private fun SavingPreview() = QuestionPreview(0, Answer.SingleChoice("b"), saving = true)
 
+@Preview(name = "Ввод · заполнено · малая высота", widthDp = 680, heightDp = 230, fontScale = 1.4f)
 @Preview(name = "Ввод · заполнено одно поле", widthDp = 320, heightDp = 800, fontScale = 1.3f)
 @Composable
 private fun TextPreview() = QuestionPreview(1, Answer.TextInput(listOf(FieldAnswer("a", "лес"))))
+
+@Preview(name = "Тренировка · таблица и крупный шрифт", widthDp = 320, heightDp = 800, fontScale = 1.4f)
+@Composable
+private fun TablePreview() = QuestionPreview(0, material = "Слово | Число\nЛес | Единственное\nЛеса | Множественное")
+
+@Preview(name = "Тренировка · мини-словарь", widthDp = 390, heightDp = 800)
+@Composable
+private fun GlossaryPreview() = QuestionPreview(0,
+    material = "Посмотри на слова в тексте. Учебный мини-словарь. Лес — деревья. Роща — небольшой лес.")
 
 @Preview(name = "Ввод · одно поле неверно", widthDp = 390, heightDp = 780)
 @Composable
 private fun TextFeedbackPreview() = QuestionPreview(1, wrongAnswers[1], confirmed = true)
 
+@Preview(name = "Пары · редактирование · крупный текст", widthDp = 320, heightDp = 740, fontScale = 1.4f)
 @Preview(name = "Пары · редактирование", widthDp = 390, heightDp = 840)
 @Composable
 private fun MatchingPreview() = QuestionPreview(2,
@@ -90,6 +111,7 @@ private fun MatchingPreview() = QuestionPreview(2,
 @Composable
 private fun MatchingFeedbackPreview() = QuestionPreview(2, wrongAnswers[2], confirmed = true)
 
+@Preview(name = "Порядок · перемещение · крупный текст", widthDp = 320, heightDp = 740, fontScale = 1.4f)
 @Preview(name = "Порядок · перемещение", widthDp = 390, heightDp = 840)
 @Composable
 private fun SequencePreview() = QuestionPreview(3, Answer.Sequence(listOf("b", "a")))
@@ -103,7 +125,7 @@ private fun LastQuestionPreview() = QuestionPreview(3, wrongAnswers[3], confirme
 private fun StorageErrorPreview() {
     ZachetEnotTheme {
         LearningScreen(state = LearningState(route = Route.SESSION, grade = 3, direction = Direction.WORD,
-            current = QuestionUi(exampleQuestions[0], 1, 4, draft = wrongAnswers[0]),
+            current = QuestionUi(exampleQuestions[0], 1, 10, draft = wrongAnswers[0]),
             storageBusy = false, storageError = true), onEvent = {})
     }
 }
@@ -113,43 +135,50 @@ private fun StorageErrorPreview() {
 private fun ExitPreview() {
     ZachetEnotTheme {
         LearningScreen(state = LearningState(route = Route.SESSION, grade = 3, direction = Direction.WORD,
-            current = QuestionUi(exampleQuestions[0], 1, 4), storageBusy = false, confirmExit = true), onEvent = {})
+            current = QuestionUi(exampleQuestions[0], 1, 10), storageBusy = false, confirmExit = true), onEvent = {})
     }
 }
 
 private fun exampleResult(correct: Int): SessionSummary {
-    val session = TestSession(exampleQuestions)
-    exampleQuestions.forEachIndexed { index, question ->
-        session.submitAnswer(if (index < correct) question.task.correctAnswer() else wrongAnswers[index])
+    val questions = List(10) { index ->
+        exampleQuestions[index % exampleQuestions.size].copy(id = "preview-$index")
+    }
+    val session = TestSession(questions)
+    questions.forEachIndexed { index, question ->
+        session.submitAnswer(if (index < correct) question.task.correctAnswer() else wrongAnswers[index % wrongAnswers.size])
         if (!session.isLastQuestion) session.moveToNext()
     }
-    return SessionSummary(session.finish(), exampleQuestions)
+    return SessionSummary(session.finish(), questions)
 }
 
 @Composable
 private fun ResultPreview(correct: Int) {
     ZachetEnotTheme {
-        ResultScreen(contextLine = "3 класс", title = "Слово", result = exampleResult(correct).result,
+        ResultScreen(contextLine = "3 класс", title = "Безударные гласные в корне слова", result = exampleResult(correct).result,
             onReview = {}, onRetry = {}, onTopics = {})
     }
 }
 
+@Preview(name = "Результат · всё верно · крупный текст", widthDp = 320, heightDp = 740, fontScale = 1.4f)
 @Preview(name = "Результат · все верно", widthDp = 390, heightDp = 780)
 @Composable
-private fun AllCorrectPreview() = ResultPreview(4)
+private fun AllCorrectPreview() = ResultPreview(10)
 
+@Preview(name = "Результат · часть верно · крупный текст", widthDp = 320, heightDp = 740, fontScale = 1.4f)
 @Preview(name = "Результат · часть верно", widthDp = 390, heightDp = 840)
 @Composable
-private fun PartialResultPreview() = ResultPreview(2)
+private fun PartialResultPreview() = ResultPreview(7)
 
+@Preview(name = "Результат · без верных ответов · крупный текст", widthDp = 320, heightDp = 740, fontScale = 1.4f)
 @Preview(name = "Результат · без верных ответов", widthDp = 390, heightDp = 840)
 @Composable
 private fun NoCorrectPreview() = ResultPreview(0)
 
+@Preview(name = "Разбор · четыре формата · крупный текст", widthDp = 320, heightDp = 740, fontScale = 1.4f)
 @Preview(name = "Разбор · все форматы", widthDp = 390, heightDp = 1100)
 @Composable
 private fun ReviewPreview() {
     ZachetEnotTheme {
-        ReviewScreen(contextLine = "3 класс", summary = exampleResult(0), onBack = {}, onRetry = {})
+        ReviewScreen(contextLine = "3 класс", summary = exampleResult(6), onBack = {}, onRetry = {})
     }
 }

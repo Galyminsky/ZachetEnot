@@ -4,6 +4,7 @@ import com.galyaminsky.zachetenot.domain.model.Answer
 import com.galyaminsky.zachetenot.domain.model.FieldAnswer
 import com.galyaminsky.zachetenot.domain.model.MatchedPair
 import com.galyaminsky.zachetenot.domain.model.Option
+import com.galyaminsky.zachetenot.domain.model.Question
 import com.galyaminsky.zachetenot.domain.model.QuestionTask
 import com.galyaminsky.zachetenot.domain.model.TextField
 import org.junit.Assert.assertEquals
@@ -46,17 +47,54 @@ class AnswerEvaluatorTest {
     }
 
     @Test
-    fun `text input trims only edge U plus 0020 and preserves exact symbols`() {
+    fun `text input trims only edge U plus 0020 and preserves distinctions after NFC`() {
         val expected = "Ё\u0301ж  идёт!"
         val task = QuestionTask.TextInput(listOf(TextField("field", "Ответ", listOf(expected))))
 
         assertEquals(1, AnswerEvaluator.score(task, Answer.TextInput(listOf(FieldAnswer("field", "  $expected ")))))
+        val decomposed = "Е\u0308\u0301ж  идёт!"
+        assertEquals(1, AnswerEvaluator.score(task, Answer.TextInput(listOf(FieldAnswer("field", decomposed)))))
         listOf(
-            "Е\u0301ж  идёт!", "Е\u0308\u0301ж  идёт!", "ё\u0301ж  идёт!", "Ёж  идёт!",
+            "Е\u0301ж  идёт!", "ё\u0301ж  идёт!", "Ёж  идёт!",
             "Ё\u0301ж идёт!", "Ё\u0301ж  идёт", "\t$expected", "$expected\n", "\u00A0$expected"
         ).forEach { value ->
             assertIncorrect(task, Answer.TextInput(listOf(FieldAnswer("field", value))))
         }
+    }
+
+    @Test
+    fun `text input normalizes either side without compatibility folding or editing the answer`() {
+        val task = QuestionTask.TextInput(listOf(
+            TextField("now", "Сейчас", listOf("плывёшь")),
+            TextField("later", "Потом", listOf("будешь плыть"))
+        ))
+        val now = FieldAnswer("now", " плыве\u0308шь ")
+        val later = FieldAnswer("later", "будешь плыть")
+        val answer = Answer.TextInput(listOf(now, later))
+
+        val question = Question(id = "RU04-PILOT-0137", topicId = "topic", ruleId = "rule",
+            text = "Образуй две формы глагола.", task = task, grade = 4)
+        val confirmation = TestSession(listOf(question)).submitAnswer(answer)
+        assertEquals(1, confirmation.points)
+        assertEquals(" плыве\u0308шь ", (confirmation.answer as Answer.TextInput).fields.first().value)
+        assertIncorrect(task,
+            Answer.TextInput(listOf(now.copy(value = "плывешь"), later)),
+            Answer.TextInput(listOf(now.copy(value = "Плыве\u0308шь"), later)),
+            Answer.TextInput(listOf(now.copy(value = "плыве\u0308шь."), later)),
+            Answer.TextInput(listOf(now, later.copy(value = "будешь  плыть"))),
+            Answer.TextInput(listOf(now, later.copy(value = "будешь\u00A0плыть"))),
+            Answer.TextInput(listOf(now))
+        )
+
+        val decomposedKey = QuestionTask.TextInput(listOf(
+            TextField("noun", "Ответ", listOf("бере\u0308зонька", "коне\u0308м"))
+        ))
+        assertEquals(1, AnswerEvaluator.score(decomposedKey, Answer.TextInput(listOf(FieldAnswer("noun", "берёзонька")))))
+        assertEquals(1, AnswerEvaluator.score(decomposedKey, Answer.TextInput(listOf(FieldAnswer("noun", "конём")))))
+        assertIncorrect(decomposedKey, Answer.TextInput(listOf(FieldAnswer("noun", "березонька"))))
+
+        val digit = QuestionTask.TextInput(listOf(TextField("digit", "Ответ", listOf("1"))))
+        assertIncorrect(digit, Answer.TextInput(listOf(FieldAnswer("digit", "１"))))
     }
 
     @Test

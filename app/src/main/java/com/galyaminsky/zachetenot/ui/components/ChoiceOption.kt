@@ -1,4 +1,4 @@
-﻿package com.galyaminsky.zachetenot.ui.components
+package com.galyaminsky.zachetenot.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,24 +20,26 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import com.galyaminsky.zachetenot.R
-import com.galyaminsky.zachetenot.ui.theme.Border
 import com.galyaminsky.zachetenot.ui.theme.CapsuleShape
 import com.galyaminsky.zachetenot.ui.theme.Dimens
+import com.galyaminsky.zachetenot.ui.theme.EnotTypography
 import com.galyaminsky.zachetenot.ui.theme.Primary
 import com.galyaminsky.zachetenot.ui.theme.TextPrimary
+import com.galyaminsky.zachetenot.ui.theme.TextSecondary
 
 @Composable
 fun ChoiceOption(
     text: String, selected: Boolean, locked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
-    correct: Boolean? = null, enabled: Boolean = true,
+    correct: Boolean? = null, enabled: Boolean = true, compact: Boolean = false,
 ) {
     Row(modifier = modifier.fillMaxWidth().heightIn(min = Dimens.ButtonHeight)
         .answerSurface(selected = selected, locked = locked || !enabled, correct = correct)
         .selectable(selected = selected, enabled = enabled && !locked, role = Role.RadioButton, onClick = onClick)
         .padding(horizontal = Dimens.Space16, vertical = Dimens.Space8),
         horizontalArrangement = Arrangement.spacedBy(Dimens.Space12), verticalAlignment = Alignment.CenterVertically) {
-        RadioMark(selected)
-        Text(text = text, style = MaterialTheme.typography.bodyLarge, color = TextPrimary, modifier = Modifier.weight(1f))
+        RadioMark(selected = selected)
+        Text(text = text, style = if (compact && selected) EnotTypography.BodyStrong else MaterialTheme.typography.bodyLarge,
+            color = if (!enabled && !locked) TextSecondary else TextPrimary, modifier = Modifier.weight(1f))
         if (correct != null) AnswerMark(correct = correct)
         else if (locked && selected) Icon(painter = painterResource(R.drawable.ic_lock), contentDescription = null,
             modifier = Modifier.size(Dimens.SmallIcon), tint = Primary)
@@ -47,7 +49,7 @@ fun ChoiceOption(
 @Composable
 private fun RadioMark(selected: Boolean) {
     Box(modifier = Modifier.size(Dimens.Space24).clip(CapsuleShape)
-        .border(width = Dimens.BorderWidthSelected, color = if (selected) Primary else Border, shape = CapsuleShape),
+        .border(width = Dimens.BorderWidthSelected, color = if (selected) Primary else TextSecondary, shape = CapsuleShape),
         contentAlignment = Alignment.Center) {
         if (selected) Box(modifier = Modifier.size(Dimens.Space12).clip(CapsuleShape).background(color = Primary))
     }

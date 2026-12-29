@@ -6,12 +6,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
 import com.galyaminsky.zachetenot.R
 import com.galyaminsky.zachetenot.ui.theme.*
 
@@ -27,6 +30,10 @@ internal fun brandName(): AnnotatedString {
 
 @Composable
 fun VariantHeader(label: String = "", modifier: Modifier = Modifier, actions: (@Composable () -> Unit)? = null) {
+    val showDecor = LocalConfiguration.current.screenWidthDp.dp
+        .coerceAtMost(Dimens.ContentMaxWidth) >=
+        Dimens.ScreenHorizontalPadding * 2 + Dimens.CompactBrandLogo + Dimens.Space8 * 2 +
+        Dimens.BrandTextMinWidth * LocalDensity.current.fontScale + Dimens.MinTouchTarget
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.Space4)) {
         Row(
             modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.BrandDecorMax),
@@ -48,7 +55,7 @@ fun VariantHeader(label: String = "", modifier: Modifier = Modifier, actions: (@
                     )
                 }
             }
-            if (actions == null) {
+            if (actions == null && showDecor) {
                 Image(
                     painter = painterResource(R.drawable.decor_sparkles),
                     contentDescription = null,
@@ -57,7 +64,7 @@ fun VariantHeader(label: String = "", modifier: Modifier = Modifier, actions: (@
                         .heightIn(max = Dimens.BrandDecorMax).aspectRatio(1f),
                 )
             } else {
-                actions()
+                actions?.invoke()
             }
         }
         if (label.isNotBlank()) InfoChip(text = label)

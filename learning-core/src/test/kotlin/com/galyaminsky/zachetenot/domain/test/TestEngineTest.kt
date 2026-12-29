@@ -17,30 +17,35 @@ import kotlin.random.Random
 
 class TestEngineTest {
     @Test
-    fun `learning sessions explicitly handle a bank of zero and use up to ten unique questions`() {
+    fun `learning sessions require exactly ten unique questions`() {
         val engine = TestEngine(Random(42))
         assertNull(engine.startSession(emptyList(), grade = 3, direction = Direction.WORD))
-        mapOf(1 to 1, 9 to 9, 10 to 10, 11 to 10).forEach { (bankSize, expectedSize) ->
+        listOf(1, 9, 10, 11).forEach { bankSize ->
             val bank = (1..bankSize).map { question(it) }
-            val session = requireNotNull(engine.startSession(bank + bank, grade = 3, direction = Direction.WORD))
-
-            assertEquals(expectedSize, session.questions.size)
-            assertEquals(expectedSize, session.questions.map { it.id }.toSet().size)
+            val session = engine.startSession(bank + bank, grade = 3, direction = Direction.WORD)
+            if (bankSize < 10) {
+                assertNull(session)
+            } else {
+                assertEquals(10, session?.questions?.size)
+                assertEquals(10, session?.questions?.map { it.id }?.toSet()?.size)
+            }
         }
     }
 
     @Test
-    fun `selection filters by grade and direction and optionally by topic`() {
-        val expected = question(1)
-        val anotherTopic = question(2).copy(topicId = "another")
-        val bank = listOf(expected, anotherTopic, question(3).copy(grade = 2),
-            question(4).copy(direction = Direction.SPELLING))
+    fun `selection intersects grade direction and a section spanning source topics`() {
+        val expected = (1..10).map { question(it).copy(topicId = if (it <= 6) "first" else "second") }
+        val otherTopic = (11..20).map { question(it).copy(topicId = "other") }
+        val wrongClass = question(21).copy(grade = 2)
+        val wrongDirection = question(22).copy(direction = Direction.SPELLING)
+        val bank = expected + otherTopic + wrongClass + wrongDirection
         val engine = TestEngine(Random(42))
-
-        val allTopics = requireNotNull(engine.startSession(bank, 3, Direction.WORD))
-        assertEquals(setOf(expected.id, anotherTopic.id), allTopics.questions.map { it.id }.toSet())
-        val oneTopic = requireNotNull(engine.startSession(bank, 3, Direction.WORD, topicId = expected.topicId))
-        assertEquals(listOf(expected.id), oneTopic.questions.map { it.id })
+        val allowed = (expected + wrongClass + wrongDirection).map { it.id }.toSet()
+        val section = requireNotNull(engine.startSession(bank, 3, Direction.WORD, questionIds = allowed))
+        assertEquals(expected.map { it.id }.toSet(), section.questions.map { it.id }.toSet())
+        assertNull(engine.startSession(bank, 3, Direction.WORD, questionIds = allowed - expected.first().id))
+        val oneTopic = requireNotNull(engine.startSession(bank, 3, Direction.WORD, topicId = "other"))
+        assertEquals(otherTopic.map { it.id }.toSet(), oneTopic.questions.map { it.id }.toSet())
         assertNull(engine.startSession(bank, 3, Direction.TEXT))
         assertNull(engine.startSession(bank, 3, Direction.WORD, topicId = "missing"))
     }
@@ -51,19 +56,20 @@ class TestEngineTest {
         val unseen = question(2).copy(version = "current")
         val corrected = question(3)
         val repetition = question(4)
-        val bank = listOf(repetition, unseen, corrected, unresolved)
+        val filler = (5..10).map { question(it, difficulty = 3) }
+        val bank = listOf(repetition, unseen, corrected, unresolved) + filler
         val history = GradeProgress(session = 2, answers = listOf(
             answerFor(unresolved, points = 0),
             answerFor(corrected, points = 1).copy(answered = 2, correct = 1, lastSession = 2),
             answerFor(repetition, points = 1),
             answerFor(unseen.copy(version = "old"), points = 0)
-        ))
+        ) + filler.map { answerFor(it, points = 1) })
 
         val session = requireNotNull(TestEngine(Random(31)).startSession(
             bank, 3, Direction.WORD, topicId = "topic", progress = history
         ))
 
-        assertEquals(listOf(unresolved.id, unseen.id, repetition.id, corrected.id), session.questions.map { it.id })
+        assertEquals(listOf(unresolved.id, unseen.id, repetition.id, corrected.id), session.questions.take(4).map { it.id })
     }
 
     @Test
@@ -90,15 +96,16 @@ class TestEngineTest {
         val related = question(2).copy(skillId = source.skillId)
         val unrelated = question(3)
         val history = GradeProgress(session = 1, answers = listOf(answerFor(source, points = 0)))
-        val session = requireNotNull(TestEngine(Random(4)).startSession(listOf(unrelated, source, related),
+        val filler = (4..11).map { question(it, difficulty = 3) }
+        val session = requireNotNull(TestEngine(Random(4)).startSession(listOf(unrelated, source, related) + filler,
             3, Direction.WORD, topicId = "topic", progress = history))
 
-        assertEquals(listOf(related.id, unrelated.id), session.questions.map { it.id })
+        assertEquals(listOf(related.id, unrelated.id), session.questions.take(2).map { it.id })
     }
 
     @Test
     fun `difficulty starts at one and a supplied target is preferred without dropping fallback levels`() {
-        val bank = (1..11).map { question(it, difficulty = when (it) {
+        val bank = (1..12).map { question(it, difficulty = when (it) {
             1 -> 1
             2 -> 2
             else -> 3
@@ -110,7 +117,7 @@ class TestEngineTest {
         assertEquals(1, firstSession.questions.first().difficulty)
         assertEquals(2, targeted.questions.first().difficulty)
         assertEquals(10, targeted.questions.size)
-        assertEquals(9, noTargetMatches.questions.size)
+        assertEquals(10, noTargetMatches.questions.size)
         assertTrue(noTargetMatches.questions.all { it.difficulty == 3 })
     }
 

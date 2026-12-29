@@ -5,6 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.galyaminsky.zachetenot.data.ClassProgress
 import com.galyaminsky.zachetenot.data.LearningProgressRepository
 import com.galyaminsky.zachetenot.data.LessonScope
+import com.galyaminsky.zachetenot.data.StudyDirection
+import com.galyaminsky.zachetenot.data.StudySection
+import com.galyaminsky.zachetenot.data.studyCatalog
 import com.galyaminsky.zachetenot.domain.catalog.AppCatalog
 import com.galyaminsky.zachetenot.domain.content.ContentRepository
 import com.galyaminsky.zachetenot.domain.model.Answer
@@ -16,7 +19,6 @@ import com.galyaminsky.zachetenot.domain.model.MatchedPair
 import com.galyaminsky.zachetenot.domain.model.Question
 import com.galyaminsky.zachetenot.domain.model.QuestionTask
 import com.galyaminsky.zachetenot.domain.model.TestResult
-import com.galyaminsky.zachetenot.domain.model.Topic
 import com.galyaminsky.zachetenot.domain.model.isComplete
 import com.galyaminsky.zachetenot.domain.progress.GradeProgress
 import com.galyaminsky.zachetenot.domain.progress.LastResult
@@ -38,8 +40,6 @@ internal val mainRoutes = listOf(Route.HOME, Route.PROGRESS, Route.SETTINGS)
 
 internal enum class ContentStatus { LOADING, READY, EMPTY, UNAVAILABLE, ERROR }
 
-internal data class DirectionUi(val direction: Direction, val topics: List<Topic>)
-
 internal data class QuestionUi(
     val question: Question,
     val number: Int,
@@ -57,10 +57,11 @@ internal data class SessionSummary(val result: TestResult, val questions: List<Q
 internal data class LearningState(
     val route: Route = Route.CLASS,
     val grade: Int? = null,
+    val classReturnRoute: Route? = null,
     val contentStatus: ContentStatus = ContentStatus.LOADING,
-    val directions: List<DirectionUi> = emptyList(),
+    val directions: List<StudyDirection> = emptyList(),
     val direction: Direction? = null,
-    val topic: Topic? = null,
+    val section: StudySection? = null,
     val current: QuestionUi? = null,
     val summary: SessionSummary? = null,
     val confirmExit: Boolean = false,
@@ -73,13 +74,17 @@ internal data class LearningState(
     val storageErrorDismissible: Boolean = false,
     val sessionExpired: Boolean = false
 ) {
+    val visibleLastLesson: LessonScope?
+        get() = lastLesson?.let { lesson ->
+            val section = directions.firstOrNull { it.direction == lesson.direction }?.resolveSavedSection(lesson.topicId)
+            LessonScope(lesson.direction, section?.id, section?.title)
+        }
+
     val canRepeatLastLesson: Boolean
         get() {
             val lesson = lastLesson ?: return false
             if (contentStatus != ContentStatus.READY || progress?.lastResult == null) return false
-            return directions.firstOrNull { it.direction == lesson.direction }?.topics?.any {
-                lesson.topicId == null || it.id == lesson.topicId
-            } == true
+            return directions.any { it.direction == lesson.direction && it.canStart }
         }
 
     val canLeaveAfterStorageError: Boolean
@@ -90,7 +95,7 @@ internal sealed interface LearningEvent {
     data class SelectGrade(val grade: Int) : LearningEvent
     data class OpenTab(val route: Route) : LearningEvent
     data class SelectDirection(val direction: Direction) : LearningEvent
-    data class StartLesson(val topicId: String? = null) : LearningEvent
+    data class StartLesson(val sectionId: String? = null) : LearningEvent
     data class QuestionAction(val questionId: String, val action: AnswerAction) : LearningEvent
     data object ChangeGrade : LearningEvent
     data object Reload : LearningEvent
@@ -140,11 +145,7 @@ internal class LearningViewModel(
 
     init {
         storage {
-            progressRepository.selectedGrade()?.let { grade ->
-                val saved = progressRepository.snapshot(grade)
-                gradeProgress = saved.progress
-                load(grade, Route.HOME, saved.lastLesson)
-            }
+            mutableState.value = state.value.copy(grade = progressRepository.selectedGrade())
         }
     }
 
@@ -186,23 +187,23 @@ internal class LearningViewModel(
                 }
             }
             is LearningEvent.OpenTab -> if (current.route in mainRoutes && event.route in mainRoutes) {
-                mutableState.value = current.copy(route = event.route, direction = null, topic = null, resetCompleted = false)
+                mutableState.value = current.copy(route = event.route, direction = null, section = null, resetCompleted = false)
             }
             is LearningEvent.SelectDirection -> if (current.route == Route.HOME && current.contentStatus == ContentStatus.READY) {
-                mutableState.value = current.copy(route = Route.TOPICS, direction = event.direction, topic = null)
+                mutableState.value = current.copy(route = Route.TOPICS, direction = event.direction, section = null)
             }
             is LearningEvent.StartLesson -> if (current.route == Route.TOPICS) {
-                current.direction?.let { startLesson(it, event.topicId, Route.TOPICS) }
+                current.direction?.let { startLesson(it, event.sectionId, Route.TOPICS) }
             }
             is LearningEvent.QuestionAction -> onQuestionAction(event)
-            LearningEvent.ChangeGrade -> if (current.route == Route.SETTINGS) {
-                mutableState.value = current.copy(route = Route.CLASS, resetCompleted = false)
+            LearningEvent.ChangeGrade -> if (current.route == Route.HOME || current.route == Route.SETTINGS) {
+                mutableState.value = current.copy(route = Route.CLASS, classReturnRoute = current.route, resetCompleted = false)
             }
             LearningEvent.Reload -> if (current.route in mainRoutes && current.contentStatus != ContentStatus.LOADING) {
                 current.grade?.let { load(it, current.route, current.lastLesson) }
             }
             LearningEvent.RepeatLastLesson -> if (current.route == Route.HOME && current.canRepeatLastLesson) {
-                current.lastLesson?.let { startLesson(it.direction, it.topicId, Route.HOME) }
+                current.visibleLastLesson?.let { startLesson(it.direction, it.topicId, Route.HOME) }
             }
             LearningEvent.Back -> back()
             LearningEvent.KeepLearning -> if (current.confirmExit) {
@@ -210,7 +211,7 @@ internal class LearningViewModel(
             }
             LearningEvent.LeaveSession -> if (current.confirmExit) leaveLesson(sessionOrigin)
             LearningEvent.Retry -> if (current.route == Route.RESULT || current.route == Route.REVIEW) {
-                current.direction?.let { startLesson(it, current.topic?.id, sessionOrigin) }
+                current.direction?.let { startLesson(it, current.section?.id, sessionOrigin) }
             }
             LearningEvent.Review -> if (current.route == Route.RESULT && (current.summary?.result?.incorrectCount ?: 0) > 0) {
                 mutableState.value = current.copy(route = Route.REVIEW)
@@ -288,16 +289,10 @@ internal class LearningViewModel(
             try {
                 val bank = repository.loadContent(grade)
                 currentCoroutineContext().ensureActive()
-                val topicsByDirection = bank.questions.groupBy { it.direction }.mapValues { (_, questions) ->
-                    val topicIds = questions.map { it.topicId }.toSet()
-                    bank.topics.filter { it.id in topicIds }.sortedBy { it.order }
-                }
-                val directions = Direction.entries.mapNotNull { direction ->
-                    topicsByDirection[direction]?.let { DirectionUi(direction, it) }
-                }
+                val directions = studyCatalog(grade, bank.questions)
                 content = bank
                 mutableState.value = state.value.copy(
-                    contentStatus = if (directions.isEmpty()) ContentStatus.EMPTY else ContentStatus.READY,
+                    contentStatus = if (directions.any { it.canStart }) ContentStatus.READY else ContentStatus.EMPTY,
                     directions = directions,
                     progress = gradeProgress.metrics(grade, bank.questions)
                 )
@@ -317,22 +312,21 @@ internal class LearningViewModel(
         }
     }
 
-    private fun startLesson(direction: Direction, topicId: String?, origin: Route) {
+    private fun startLesson(direction: Direction, sectionId: String?, origin: Route) {
         val current = state.value
         val grade = current.grade ?: return
         val bank = content ?: return
-        val topic = topicId?.let { id ->
-            current.directions.firstOrNull { it.direction == direction }?.topics?.firstOrNull { it.id == id }
-                ?: return
-        }
-        val prepared = engine.startSession(bank.questions, grade, direction, topicId, progress = gradeProgress) ?: return
+        val catalogue = current.directions.firstOrNull { it.direction == direction && it.canStart } ?: return
+        val section = sectionId?.let { id -> catalogue.sections.firstOrNull { it.id == id } ?: return }
+        val prepared = engine.startSession(bank.questions, grade, direction, progress = gradeProgress,
+            questionIds = section?.questionIds) ?: return
         storage {
             updateProgress(progressRepository.beginSession(grade))
             sessionNumber = gradeProgress.session
             session = prepared
             sessionOrigin = origin
             mutableState.value = state.value.copy(
-                route = Route.SESSION, direction = direction, topic = topic,
+                route = Route.SESSION, direction = direction, section = section,
                 current = prepared.questionUi(), summary = null,
             )
         }
@@ -368,7 +362,7 @@ internal class LearningViewModel(
                     val summary = SessionSummary(active.finish(), active.questions)
                     val grade = requireNotNull(current.grade)
                     val number = sessionNumber
-                    val lesson = LessonScope(requireNotNull(current.direction), current.topic?.id, current.topic?.title)
+                    val lesson = LessonScope(requireNotNull(current.direction), current.section?.id, current.section?.title)
                     storage(dismissible = false) {
                         val saved = progressRepository.finish(
                             grade, number, LastResult(summary.result.correctCount, summary.result.totalCount), lesson
@@ -396,7 +390,9 @@ internal class LearningViewModel(
             return
         }
         when (current.route) {
-            Route.CLASS -> if (current.grade != null) mutableState.value = current.copy(route = Route.SETTINGS)
+            Route.CLASS -> current.classReturnRoute?.let {
+                mutableState.value = current.copy(route = it, classReturnRoute = null)
+            } ?: Unit
             Route.HOME -> Unit
             Route.TOPICS -> leaveLesson(Route.HOME)
             Route.PROGRESS, Route.SETTINGS -> mutableState.value = current.copy(route = Route.HOME, resetCompleted = false)
@@ -411,7 +407,7 @@ internal class LearningViewModel(
         val current = state.value
         mutableState.value = current.copy(
             route = destination, direction = current.direction.takeIf { destination == Route.TOPICS },
-            topic = null, current = null, summary = null, confirmExit = false
+            section = null, current = null, summary = null, confirmExit = false
         )
     }
 
