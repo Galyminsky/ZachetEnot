@@ -144,13 +144,20 @@ internal class LearningViewModel(
     private var sessionNumber = 0L
     private var sessionOrigin = Route.TOPICS
     private var retryStorage: (() -> Unit)? = null
+    private var soundRestored = false
 
     init {
         storage {
-            val sound = progressRepository.soundEnabled()
-            mutableState.value = state.value.copy(soundEnabled = sound)
+            restoreSoundIfNeeded()
             mutableState.value = state.value.copy(grade = progressRepository.selectedGrade())
         }
+    }
+
+    private suspend fun restoreSoundIfNeeded() {
+        if (soundRestored) return
+        val enabled = progressRepository.soundEnabled()
+        mutableState.value = state.value.copy(soundEnabled = enabled)
+        soundRestored = true
     }
 
     fun onEvent(event: LearningEvent) {
@@ -197,6 +204,8 @@ internal class LearningViewModel(
             }
             is LearningEvent.SelectGrade -> if (current.route == Route.CLASS && event.grade in AppCatalog.grades) {
                 storage {
+                    // The initial read error may have been dismissed without retrying.
+                    restoreSoundIfNeeded()
                     val saved = progressRepository.selectClass(event.grade)
                     gradeProgress = saved.progress
                     load(event.grade, Route.HOME, saved.lastLesson)

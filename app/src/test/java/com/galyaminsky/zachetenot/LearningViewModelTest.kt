@@ -41,6 +41,24 @@ class LearningViewModelTest {
     private val wordSection = "study-1-word-build-words"
 
     @Test
+    fun selectingGradeAfterDismissedStartupErrorRestoresSavedSound() = withMain {
+        for (enabled in listOf(true, false)) {
+            val progress = MemoryProgress()
+            progress.setSoundEnabled(enabled)
+            progress.failNextSoundRead = true
+            val viewModel = model(progress, ::bundle)
+            assertTrue(viewModel.state.value.storageError)
+            assertFalse(viewModel.state.value.soundEnabled)
+
+            viewModel.onEvent(LearningEvent.DismissStorageError)
+            viewModel.onEvent(LearningEvent.SelectGrade(1))
+            runCurrent()
+            assertEquals(Route.HOME, viewModel.state.value.route)
+            assertEquals(enabled, viewModel.state.value.soundEnabled)
+        }
+    }
+
+    @Test
     fun soundChangesWhileWriteIsPendingAndResetKeepsItMuted() = withMain {
         val progress = MemoryProgress()
         val viewModel = model(progress, ::bundle)
@@ -474,7 +492,14 @@ class LearningViewModelTest {
         var failNextFinish = false
         var soundWriteGate: CompletableDeferred<Unit>? = null
         private var sound = true
-        override suspend fun soundEnabled() = sound
+        var failNextSoundRead = false
+        override suspend fun soundEnabled(): Boolean {
+            if (failNextSoundRead) {
+                failNextSoundRead = false
+                throw IOException("Fixture sound read error")
+            }
+            return sound
+        }
         override suspend fun setSoundEnabled(enabled: Boolean) {
             if (failNextWrite) {
                 failNextWrite = false

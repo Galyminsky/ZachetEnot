@@ -36,10 +36,13 @@ class AssetContentRepositoryTest {
         }
         assertEquals(technical, hasExpertActivity)
 
-        val bankFiles = File(assets, "content/cf2").list().orEmpty()
-            .filter { it.endsWith("_Z87_TECH_ONLY.json") }.toSet()
+        val contentRoot = File(assets, "content")
+        val bankFiles = contentRoot.walkTopDown()
+            .filter { it.isFile && it.extension.equals("json", ignoreCase = true) }
+            .map { it.relativeTo(contentRoot).invariantSeparatorsPath }
+            .toSet()
         val expectedCounts = listOf(293, 330, 474, 403)
-        assertEquals(expectedCounts.indices.map { "RU0${it + 1}_CF2.0.0_Z87_TECH_ONLY.json" }.toSet(), bankFiles)
+        assertEquals(expectedCounts.indices.map { "cf2/RU0${it + 1}_CF2.0.0_Z87_TECH_ONLY.json" }.toSet(), bankFiles)
 
         val repository = AssetContentRepository { path -> File(assets, path).inputStream() }
         val allIds = mutableSetOf<String>()
