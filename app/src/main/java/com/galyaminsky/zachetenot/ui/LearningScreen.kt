@@ -3,16 +3,17 @@ package com.galyaminsky.zachetenot.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -27,8 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Density
 import com.galyaminsky.zachetenot.ContentStatus
 import com.galyaminsky.zachetenot.LearningEvent
 import com.galyaminsky.zachetenot.LearningState
@@ -129,6 +129,8 @@ internal fun LearningScreen(state: LearningState, onEvent: (LearningEvent) -> Un
                     loading = state.storageBusy, error = state.storageError, modifier = modifier
                 )
                 Route.SETTINGS -> SettingsScreen(
+                    soundEnabled = state.soundEnabled,
+                    onSoundChanged = { onEvent(LearningEvent.SetSound(it)) },
                     gradeLabel = gradeLabel,
                     onGradeClick = { onEvent(LearningEvent.ChangeGrade) },
                     onReset = { onEvent(LearningEvent.RequestReset) },
@@ -201,12 +203,13 @@ internal fun LearningScreen(state: LearningState, onEvent: (LearningEvent) -> Un
         )
     }
     if (state.storageError) {
+        val settings = state.route == Route.SETTINGS
         StateDialog(
-            badge = stringResource(R.string.nav_progress),
-            title = stringResource(R.string.progress_storage_error),
+            badge = stringResource(if (settings) R.string.nav_settings else R.string.nav_progress),
+            title = stringResource(if (settings) R.string.settings_storage_error else R.string.progress_storage_error),
             message = stringResource(if (state.canLeaveAfterStorageError) R.string.learning_save_error_exit_note
                 else R.string.progress_storage_retry_note),
-            primaryLabel = stringResource(if (state.canLeaveAfterStorageError) R.string.learning_retry_save else R.string.learning_reload),
+            primaryLabel = stringResource(if (settings || state.canLeaveAfterStorageError) R.string.learning_retry_save else R.string.learning_reload),
             onPrimary = { onEvent(LearningEvent.RetryStorage) },
             onDismiss = { onEvent(LearningEvent.DismissStorageError) },
             secondaryLabel = when {
@@ -236,22 +239,57 @@ internal fun LearningScreen(state: LearningState, onEvent: (LearningEvent) -> Un
 @Composable
 internal fun StudyPage(
     modifier: Modifier = Modifier,
-    minContentHeight: Dp = 0.dp,
+    decoration: (@Composable BoxWithConstraintsScope.() -> Unit)? = null,
+    balance: Boolean = false,
+    centerBody: Boolean = false,
     verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(Dimens.Space16),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Box(
+    Column(
         modifier = modifier.fillMaxSize().background(color = Background),
-        contentAlignment = Alignment.TopCenter,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
             modifier = Modifier.widthIn(max = Dimens.ContentMaxWidth).fillMaxWidth()
-                .verticalScroll(rememberScrollState()).heightIn(min = minContentHeight)
+                .then(if (balance || centerBody) Modifier.fillMaxHeight() else Modifier)
+                .verticalScroll(rememberScrollState())
                 .padding(start = Dimens.ScreenHorizontalPadding, end = Dimens.ScreenHorizontalPadding,
                     top = Dimens.Space8, bottom = Dimens.Space24),
-            verticalArrangement = verticalArrangement,
+            verticalArrangement = when {
+                centerBody -> CenteredStudyBody
+                balance -> Arrangement.SpaceBetween
+                else -> verticalArrangement
+            },
             content = content,
         )
+        // The scrollable content takes priority. Decoration only receives the remaining viewport.
+        if (decoration != null) {
+            BoxWithConstraints(
+                modifier = Modifier.widthIn(max = Dimens.ContentMaxWidth).fillMaxSize()
+                    .padding(horizontal = Dimens.ScreenHorizontalPadding).padding(bottom = Dimens.Space24),
+                contentAlignment = Alignment.Center,
+                content = decoration,
+            )
+        }
+    }
+}
+
+// Keep navigation at the top. Only distribute space left after measuring the content.
+internal object CenteredStudyBody : Arrangement.Vertical {
+    override val spacing = Dimens.Space16
+
+    override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
+        val gap = spacing.roundToPx()
+        val free = (totalSize - sizes.sum() - gap * (sizes.size - 1)).coerceAtLeast(0)
+        val innerGaps = (sizes.size - 2).coerceAtLeast(0)
+        val extra = minOf(Dimens.Space24.roundToPx(), free / (innerGaps + 2))
+        var y = 0
+        sizes.forEachIndexed { index, height ->
+            if (index == 1) y += (free - innerGaps * extra) / 2
+            if (index > 1) y += extra
+            outPositions[index] = y
+            y += height + gap
+        }
     }
 }
 

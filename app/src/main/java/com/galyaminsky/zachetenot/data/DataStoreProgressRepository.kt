@@ -3,6 +3,7 @@ package com.galyaminsky.zachetenot.data
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -25,6 +26,8 @@ internal data class LessonScope(val direction: Direction, val topicId: String? =
 internal data class ClassProgress(val progress: GradeProgress = GradeProgress(), val lastLesson: LessonScope? = null)
 
 internal interface LearningProgressRepository : ProgressRepository {
+    suspend fun soundEnabled(): Boolean
+    suspend fun setSoundEnabled(enabled: Boolean)
     suspend fun snapshot(grade: Int): ClassProgress
     suspend fun selectClass(grade: Int): ClassProgress
     suspend fun finish(grade: Int, session: Long, result: LastResult, lesson: LessonScope): ClassProgress
@@ -34,6 +37,13 @@ internal class DataStoreProgressRepository(private val dataStore: DataStore<Pref
     constructor(context: Context) : this(context.applicationContext.learningDataStore)
 
     private val selectedGradeKey = intPreferencesKey("selected_grade")
+    private val soundKey = booleanPreferencesKey("sound.enabled")
+
+    override suspend fun soundEnabled(): Boolean = dataStore.data.first()[soundKey] ?: true
+
+    override suspend fun setSoundEnabled(enabled: Boolean) {
+        dataStore.edit { it[soundKey] = enabled }
+    }
 
     override suspend fun selectedGrade(): Int? = dataStore.data.first()[selectedGradeKey]?.also {
         require(it in 1..4)

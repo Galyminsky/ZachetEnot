@@ -21,7 +21,6 @@ import com.galyaminsky.zachetenot.ui.StudyPage
 import com.galyaminsky.zachetenot.ui.components.AppButton
 import com.galyaminsky.zachetenot.ui.components.BackButton
 import com.galyaminsky.zachetenot.ui.components.SectionHeader
-import com.galyaminsky.zachetenot.ui.components.StatTile
 import com.galyaminsky.zachetenot.ui.components.TopicCard
 import com.galyaminsky.zachetenot.ui.components.enotSurface
 import com.galyaminsky.zachetenot.ui.directionLabel
@@ -40,7 +39,14 @@ internal fun TopicSelectionScreen(
     canStart: Boolean = true,
 ) {
     val presentation = direction.presentation()
-    StudyPage(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
+    // Position only, independent of the skill, difficulty or progress.
+    val pastels = listOf(SoundsSurface, SpellingSurface, Selected, PartsOfSpeechSurface, SentenceSurface)
+    StudyPage(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Dimens.Space8), decoration = {
+        if (hasDirectionLesson && sections.isNotEmpty() && maxHeight >= Dimens.HeroIllustrationHeight) {
+            Image(painter = painterResource(R.drawable.raccoon_thinking), contentDescription = null,
+                modifier = Modifier.size(Dimens.HeroIllustrationWidth * 1.8f, Dimens.HeroIllustrationHeight * 1.8f))
+        }
+    }) {
         BackButton(onClick = onBack, context = gradeLabel)
         Column(
             modifier = Modifier.fillMaxWidth().enotSurface(color = presentation.surface,
@@ -49,6 +55,7 @@ internal fun TopicSelectionScreen(
         ) {
             FlowRow(modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(Dimens.Space12, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(Dimens.Space8),
                 itemVerticalAlignment = Alignment.CenterVertically) {
                 Image(painter = painterResource(R.drawable.raccoon_book_star), contentDescription = null,
                     modifier = Modifier.size(Dimens.BrandDecorMax))
@@ -62,7 +69,9 @@ internal fun TopicSelectionScreen(
             }
         }
         if (!hasDirectionLesson) {
-            StatTile(value = stringResource(R.string.learning_topics_empty), label = gradeLabel, modifier = Modifier.fillMaxWidth())
+            Text(text = stringResource(R.string.learning_topics_empty), style = EnotTypography.TaskBody,
+                color = TextPrimary, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(Dimens.Space16))
         } else {
             if (!canStart) CircularProgressIndicator(color = Primary, trackColor = ProgressTrack)
             if (sections.isNotEmpty()) {
@@ -76,7 +85,7 @@ internal fun TopicSelectionScreen(
             sections.forEachIndexed { index, section ->
                 key(section.id) {
                     TopicCard(title = section.title, onClick = { onStart(section.id) }, accentColor = presentation.ink,
-                        compact = true, number = index + 1, surfaceColor = presentation.surface,
+                        compact = true, number = index + 1, surfaceColor = pastels[index % pastels.size],
                         enabled = canStart)
                 }
             }

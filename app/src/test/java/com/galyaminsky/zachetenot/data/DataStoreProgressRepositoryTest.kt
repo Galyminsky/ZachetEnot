@@ -26,6 +26,30 @@ class DataStoreProgressRepositoryTest {
     @get:Rule val folder = TemporaryFolder()
 
     @Test
+    fun soundDefaultsToOnAndSurvivesGradeChangesResetAndReopen() = runTest {
+        val file = File(folder.root, "sound.preferences_pb")
+        withStore(file) { store ->
+            assertTrue(store.soundEnabled())
+            store.selectGrade(1)
+            store.setSoundEnabled(false)
+            store.selectGrade(4)
+            store.reset(4)
+            assertEquals(false, store.soundEnabled())
+        }
+        withStore(file) { store ->
+            assertEquals(false, store.soundEnabled())
+            val session = store.beginSession(4).session
+            store.record(4, session, answer(4, "1", 1), Direction.WORD, 1)
+            store.setSoundEnabled(true)
+        }
+        withStore(file) { store ->
+            assertTrue(store.soundEnabled())
+            assertEquals(4, store.selectedGrade())
+            assertEquals(1, store.read(4).answers.single().correct)
+        }
+    }
+
+    @Test
     fun reopeningPreservesSelectedGradeAnswersRevisionsAndLastResult() = runTest {
         val file = File(folder.root, "learning.preferences_pb")
         withStore(file) { store ->

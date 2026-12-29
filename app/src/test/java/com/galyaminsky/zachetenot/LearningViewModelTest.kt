@@ -41,6 +41,57 @@ class LearningViewModelTest {
     private val wordSection = "study-1-word-build-words"
 
     @Test
+    fun soundChangesWhileWriteIsPendingAndResetKeepsItMuted() = withMain {
+        val progress = MemoryProgress()
+        val viewModel = model(progress, ::bundle)
+        viewModel.onEvent(LearningEvent.SelectGrade(1))
+        runCurrent()
+        viewModel.onEvent(LearningEvent.OpenTab(Route.SETTINGS))
+        val gate = CompletableDeferred<Unit>()
+        progress.soundWriteGate = gate
+        viewModel.onEvent(LearningEvent.SetSound(false))
+        runCurrent()
+        assertTrue(viewModel.state.value.storageBusy)
+        assertFalse(viewModel.state.value.soundEnabled)
+        assertTrue(progress.soundEnabled())
+        gate.complete(Unit)
+        runCurrent()
+        viewModel.onEvent(LearningEvent.RequestReset)
+        viewModel.onEvent(LearningEvent.ResetProgress)
+        runCurrent()
+        assertTrue(viewModel.state.value.resetCompleted)
+        assertFalse(viewModel.state.value.soundEnabled)
+        assertFalse(progress.soundEnabled())
+        viewModel.onEvent(LearningEvent.SetSound(true))
+        runCurrent()
+        assertTrue(viewModel.state.value.soundEnabled)
+        assertTrue(progress.soundEnabled())
+    }
+
+    @Test
+    fun soundChangeRollsBackOnWriteErrorAndRetriesAcrossClasses() = withMain {
+        val progress = MemoryProgress()
+        val viewModel = model(progress, ::bundle)
+        assertTrue(viewModel.state.value.soundEnabled)
+        viewModel.onEvent(LearningEvent.SelectGrade(1))
+        runCurrent()
+        viewModel.onEvent(LearningEvent.OpenTab(Route.SETTINGS))
+        progress.failNextWrite = true
+        viewModel.onEvent(LearningEvent.SetSound(false))
+        runCurrent()
+        assertTrue(viewModel.state.value.storageError)
+        assertTrue(viewModel.state.value.soundEnabled)
+        viewModel.onEvent(LearningEvent.RetryStorage)
+        runCurrent()
+        assertEquals(false, viewModel.state.value.soundEnabled)
+        viewModel.onEvent(LearningEvent.ChangeGrade)
+        viewModel.onEvent(LearningEvent.SelectGrade(2))
+        runCurrent()
+        assertEquals(false, viewModel.state.value.soundEnabled)
+        assertEquals(false, model(progress, ::bundle).state.value.soundEnabled)
+    }
+
+    @Test
     fun gradeSelectionLoadsCatalogAndDistinguishesLoadingEmptyUnavailableAndError() = withMain {
         val loaded = CompletableDeferred<ContentBundle>()
         val requested = mutableListOf<Int>()
@@ -421,6 +472,17 @@ class LearningViewModelTest {
         private var selected: Int? = null
         var failNextWrite = false
         var failNextFinish = false
+        var soundWriteGate: CompletableDeferred<Unit>? = null
+        private var sound = true
+        override suspend fun soundEnabled() = sound
+        override suspend fun setSoundEnabled(enabled: Boolean) {
+            if (failNextWrite) {
+                failNextWrite = false
+                throw IOException("Fixture sound write error")
+            }
+            soundWriteGate?.await()
+            sound = enabled
+        }
         override suspend fun selectedGrade() = selected
         override suspend fun read(grade: Int) = grades[grade] ?: GradeProgress()
         override suspend fun selectGrade(grade: Int) = read(grade).also { selected = grade }

@@ -59,6 +59,7 @@ fun TextAnswerField(
     inputModifier: Modifier = Modifier,
     imeAction: ImeAction = ImeAction.Done,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
+    compact: Boolean = false,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val emphasized = isFocused || value.isNotEmpty()
@@ -66,7 +67,7 @@ fun TextAnswerField(
         Text(text = label, style = EnotTypography.Link, color = TextPrimary)
         Row(
             modifier = Modifier.fillMaxWidth()
-                .heightIn(min = Dimens.ButtonHeight)
+                .heightIn(min = answerMinHeight(compact))
                 .enotSurface(
                     color = when (correct) {
                         true -> SuccessContainer
@@ -75,7 +76,7 @@ fun TextAnswerField(
                     },
                     radius = EnotRadius.Input,
                     border = BorderStroke(
-                        width = if (isFocused) Dimens.BorderWidthSelected else Dimens.BorderWidthInput,
+                        width = if (isFocused || correct != null) Dimens.BorderWidthSelected else Dimens.BorderWidthInput,
                         color = when (correct) {
                             true -> Success
                             false -> Error
@@ -85,7 +86,7 @@ fun TextAnswerField(
                     shadows = if (locked) emptyList() else EnotShadows.Input,
                     innerShadows = if (locked) emptyList() else EnotShadows.InputInset,
                 )
-                .padding(horizontal = Dimens.Space16),
+                .padding(horizontal = Dimens.Space12),
             horizontalArrangement = Arrangement.spacedBy(Dimens.Space12),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -96,12 +97,12 @@ fun TextAnswerField(
                     .semantics { contentDescription = label },
                 enabled = enabled && !locked,
                 singleLine = !locked,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = TextPrimary),
+                textStyle = EnotTypography.TaskBody.copy(color = TextPrimary),
                 cursorBrush = SolidColor(Primary),
                 keyboardOptions = KeyboardOptions(imeAction = imeAction, autoCorrectEnabled = false),
                 keyboardActions = keyboardActions,
                 decorationBox = { inner ->
-                    Box(contentAlignment = Alignment.CenterStart) {
+                    Box(modifier = Modifier.padding(vertical = answerVerticalPadding(compact)), contentAlignment = Alignment.CenterStart) {
                         if (value.isEmpty()) {
                             Text(text = placeholder, style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
                         }

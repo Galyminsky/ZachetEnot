@@ -35,32 +35,35 @@ internal fun HomeScreen(
 ) {
     HomeTemplate(
         title = stringResource(R.string.variant_home_title),
-        supportingText = stringResource(R.string.subject_russian),
+        supportingText = stringResource(R.string.variant_home_subtitle),
         gradeLabel = gradeLabel,
         onChangeGrade = onChangeGrade.takeIf { canStart },
+        balance = status == ContentStatus.READY && lastResult == null,
         modifier = modifier,
     ) {
         if (status == ContentStatus.READY) {
-            SectionHeader(title = stringResource(R.string.learning_directions))
-            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val columns = if (maxWidth >= 328.dp * LocalDensity.current.fontScale) 2 else 1
-                Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
-                    Direction.entries.chunked(columns).forEach { directions ->
-                        Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                            horizontalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
-                            directions.forEach { direction ->
-                                val style = direction.presentation()
-                                TopicCard(
-                                    title = directionLabel(direction),
-                                    onClick = { onDirection(direction) },
-                                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                                    leadingIcon = style.icon,
-                                    surfaceColor = style.surface,
-                                    accentColor = style.ink,
-                                    enabled = canStart,
-                                    tile = columns == 2,
-                                    compact = columns == 1,
-                                )
+            Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
+                SectionHeader(title = stringResource(R.string.learning_directions))
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val columns = if (maxWidth >= 328.dp * LocalDensity.current.fontScale) 2 else 1
+                    Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
+                        Direction.entries.chunked(columns).forEach { directions ->
+                            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                                horizontalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
+                                directions.forEach { direction ->
+                                    val style = direction.presentation()
+                                    TopicCard(
+                                        title = directionLabel(direction),
+                                        onClick = { onDirection(direction) },
+                                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                                        leadingIcon = style.icon,
+                                        surfaceColor = style.surface,
+                                        accentColor = style.ink,
+                                        enabled = canStart,
+                                        tile = columns == 2,
+                                        compact = columns == 1,
+                                    )
+                                }
                             }
                         }
                     }

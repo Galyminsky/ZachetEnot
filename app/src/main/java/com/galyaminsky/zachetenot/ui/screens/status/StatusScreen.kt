@@ -26,7 +26,7 @@ import com.galyaminsky.zachetenot.ui.theme.*
 
 @Composable
 internal fun StatusScreen(status: ContentStatus, gradeLabel: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
-    StudyPage(modifier = modifier) {
+    StudyPage(modifier = modifier, centerBody = true) {
         VariantHeader(label = gradeLabel)
         ContentStatusPanel(status = status, onRetry = onRetry)
     }
@@ -51,7 +51,7 @@ internal fun ContentStatusPanel(status: ContentStatus, onRetry: () -> Unit, onSe
             verticalArrangement = Arrangement.spacedBy(Dimens.Space12),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(text = title, style = EnotTypography.Headline,
+            Text(text = title, style = EnotTypography.SectionTitle,
                 color = if (status == ContentStatus.ERROR) Error else Primary, textAlign = TextAlign.Center,
                 modifier = Modifier.semantics { heading() })
             if (status == ContentStatus.LOADING) {

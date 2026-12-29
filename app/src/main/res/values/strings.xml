@@ -3,6 +3,10 @@
     <string name="grade_label">класс</string>
     <string name="nav_topics">Темы</string>
     <string name="nav_progress">Прогресс</string>
+    <string name="settings_storage_error">Не удалось сохранить изменения</string>
+    <string name="sound">Звук</string>
+    <string name="sound_on">Включён</string>
+    <string name="sound_off">Выключен</string>
     <string name="nav_settings">Настройки</string>
     <string name="app_wordmark">ЗачётЕнот</string>
     <string name="brand_first">Зачёт</string>
@@ -16,7 +20,7 @@
     <string name="screen_progress_label">ПРОГРЕСС</string>
     <string name="screen_settings_label">НАСТРОЙКИ</string>
     <string name="variant_home_title">Привет!</string>
-    <string name="variant_home_subtitle">Учись в удобном темпе и двигайся вперёд.</string>
+    <string name="variant_home_subtitle">Учись в своём темпе!</string>
     <string name="variant_home_context">3 КЛАСС · РУССКИЙ ЯЗЫК</string>
     <string name="variant_home_hero">Продолжим учиться?</string>
     <string name="variant_home_hero_note">Выбери следующую тему</string>
@@ -59,6 +63,9 @@
     <string name="choice_letter_c">С</string>
     <string name="choice_letter_d">D</string>
     <string name="back">Назад</string>
+    <string name="back_arrow">←</string>
+    <string name="grade_welcome">Привет! Выбери класс</string>
+    <string name="grade_confirm_hint">Нажми на карточку, а потом на «Продолжить».</string>
     <string name="count_of_total">%1$d из %2$d</string>
     <string name="progress_title">Твой прогресс</string>
     <string name="progress_topics_done">тем пройдено</string>

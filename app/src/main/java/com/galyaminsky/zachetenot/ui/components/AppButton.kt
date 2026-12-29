@@ -5,7 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -63,11 +63,12 @@ fun AppButton(
             .padding(horizontal = Dimens.Space12, vertical = Dimens.Space8),
         contentAlignment = Alignment.Center,
     ) {
-        FlowRow(
+        Row(
             horizontalArrangement = Arrangement.spacedBy(Dimens.Space12, Alignment.CenterHorizontally),
-            itemVerticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(text = text, style = textStyle, color = foreground, textAlign = TextAlign.Center)
+            Text(text = text, style = textStyle, color = foreground, textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f, fill = false))
             trailingIcon?.let {
                 Icon(
                     painter = painterResource(it),

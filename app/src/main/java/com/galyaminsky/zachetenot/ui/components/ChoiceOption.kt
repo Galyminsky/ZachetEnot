@@ -32,13 +32,17 @@ fun ChoiceOption(
     text: String, selected: Boolean, locked: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
     correct: Boolean? = null, enabled: Boolean = true, compact: Boolean = false,
 ) {
-    Row(modifier = modifier.fillMaxWidth().heightIn(min = Dimens.ButtonHeight)
+    Row(modifier = modifier.fillMaxWidth().heightIn(min = answerMinHeight(compact))
         .answerSurface(selected = selected, locked = locked || !enabled, correct = correct)
         .selectable(selected = selected, enabled = enabled && !locked, role = Role.RadioButton, onClick = onClick)
-        .padding(horizontal = Dimens.Space16, vertical = Dimens.Space8),
-        horizontalArrangement = Arrangement.spacedBy(Dimens.Space12), verticalAlignment = Alignment.CenterVertically) {
+        .padding(horizontal = if (compact) Dimens.Space12 else Dimens.Space16, vertical = answerVerticalPadding(compact)),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) Dimens.Space8 else Dimens.Space12), verticalAlignment = Alignment.CenterVertically) {
         RadioMark(selected = selected)
-        Text(text = text, style = if (compact && selected) EnotTypography.BodyStrong else MaterialTheme.typography.bodyLarge,
+        Text(text = text, style = when {
+            compact && selected -> EnotTypography.BodyStrong
+            compact -> EnotTypography.TaskBody
+            else -> MaterialTheme.typography.bodyLarge
+        },
             color = if (!enabled && !locked) TextSecondary else TextPrimary, modifier = Modifier.weight(1f))
         if (correct != null) AnswerMark(correct = correct)
         else if (locked && selected) Icon(painter = painterResource(R.drawable.ic_lock), contentDescription = null,

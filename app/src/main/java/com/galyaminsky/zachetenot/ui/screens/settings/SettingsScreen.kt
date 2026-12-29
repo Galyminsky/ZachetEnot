@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.galyaminsky.zachetenot.R
+import com.galyaminsky.zachetenot.ui.LocalUiTap
 import com.galyaminsky.zachetenot.ui.components.TopicCard
 import com.galyaminsky.zachetenot.ui.components.enotSurface
 import com.galyaminsky.zachetenot.ui.screens.AboutTemplate
@@ -34,15 +35,20 @@ fun SettingsScreen(
     gradeLabel: String,
     onGradeClick: () -> Unit,
     onReset: () -> Unit,
+    soundEnabled: Boolean,
+    onSoundChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     resetCompleted: Boolean = false,
 ) {
     var showAbout by rememberSaveable { mutableStateOf(false) }
-    SettingsTemplate(modifier = modifier) {
+    val tap = LocalUiTap.current
+    SettingsTemplate(modifier = modifier, soundEnabled = soundEnabled, onSoundChanged = onSoundChanged,
+        enabled = enabled) {
         TopicCard(title = stringResource(R.string.learning_change_grade), description = gradeLabel,
             leadingIcon = R.drawable.ic_lucide_graduation_cap, onClick = onGradeClick, compact = true, enabled = enabled)
-        TopicCard(title = stringResource(R.string.progress_reset), onClick = onReset,
+        TopicCard(title = stringResource(R.string.progress_reset),
+            description = stringResource(R.string.figma_settings_reset_note), onClick = onReset,
             leadingIcon = R.drawable.ic_lucide_trash, compact = true, accentColor = Error, enabled = enabled)
         if (resetCompleted) {
             Text(text = stringResource(R.string.progress_reset_done, gradeLabel), style = EnotTypography.Link,
@@ -50,7 +56,11 @@ fun SettingsScreen(
                     .enotSurface(color = SuccessContainer, radius = EnotRadius.Input).padding(Dimens.Space16)
                     .semantics { liveRegion = LiveRegionMode.Polite })
         }
-        TopicCard(title = stringResource(R.string.learning_about), onClick = { showAbout = true },
+        TopicCard(title = stringResource(R.string.learning_about),
+            description = stringResource(R.string.learning_about_subtitle), onClick = {
+                tap()
+                showAbout = true
+            },
             leadingIcon = R.drawable.ic_lucide_info, compact = true, enabled = enabled)
     }
     if (showAbout) {
@@ -66,7 +76,10 @@ fun SettingsScreen(
         AboutTemplate(title = stringResource(R.string.learning_about),
             subtitle = stringResource(R.string.learning_about_subtitle),
             description = stringResource(R.string.learning_about_description),
-            close = stringResource(R.string.learning_close), onClose = { showAbout = false }) {
+            close = stringResource(R.string.learning_close), onClose = {
+                tap()
+                showAbout = false
+            }) {
             if (!version.isNullOrBlank()) {
                 Text(text = stringResource(R.string.learning_about_version, version),
                     style = EnotTypography.BodySmall, color = TextSecondary)

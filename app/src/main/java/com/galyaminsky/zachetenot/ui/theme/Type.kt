@@ -41,6 +41,7 @@ object EnotTypography {
     val DirectionTitle = Display.copy(fontSize = 23.sp)
     val AboutBrandTitle = Display.copy(fontSize = 22.sp)
     val ActionLabel = Display.copy(fontSize = 20.sp)
+    val BackArrow = BodySmall.copy(fontSize = 26.sp)
     val Navigation = Display.copy(fontSize = 17.sp)
     val CaptionEmphasis = Display.copy(fontSize = 14.sp)
     val CompactAction = Display.copy(fontSize = 16.sp)

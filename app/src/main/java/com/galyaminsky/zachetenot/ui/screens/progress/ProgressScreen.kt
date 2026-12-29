@@ -16,7 +16,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import com.galyaminsky.zachetenot.R
 import com.galyaminsky.zachetenot.data.LessonScope
 import com.galyaminsky.zachetenot.domain.model.Direction
@@ -42,13 +41,16 @@ internal fun ProgressScreen(
     error: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    StudyPage(modifier = modifier) {
-        VariantHeader()
-        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-            itemVerticalAlignment = Alignment.CenterVertically) {
-            Text(text = stringResource(R.string.nav_progress), style = EnotTypography.ScreenTitle, color = TextPrimary,
-                modifier = Modifier.semantics { heading() })
-            InfoChip(text = gradeLabel)
+    val empty = progress == null || progress.overall.answered == 0
+    StudyPage(modifier = modifier, centerBody = empty || loading || error) {
+        Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space16)) {
+            VariantHeader()
+            FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(Dimens.Space8), itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(text = stringResource(R.string.nav_progress), style = EnotTypography.ScreenTitle, color = TextPrimary,
+                    modifier = Modifier.semantics { heading() })
+                InfoChip(text = gradeLabel)
+            }
         }
         when {
             loading -> CircularProgressIndicator(color = Primary, trackColor = ProgressTrack,
@@ -58,7 +60,8 @@ internal fun ProgressScreen(
                 Column(modifier = Modifier.fillMaxWidth().enotSurface(color = Selected).padding(Dimens.Space24),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Dimens.Space16)) {
                     Image(painter = painterResource(R.drawable.raccoon_smile), contentDescription = null,
-                        modifier = Modifier.size(Dimens.StatusArtWidth, Dimens.StatusArtHeight))
+                        modifier = Modifier.widthIn(max = Dimens.StatusArtWidth).fillMaxWidth()
+                            .aspectRatio(Dimens.StatusArtWidth / Dimens.StatusArtHeight))
                     Text(text = stringResource(R.string.progress_no_answers), style = EnotTypography.TaskBody,
                         color = TextPrimary, textAlign = TextAlign.Center)
                 }
@@ -68,9 +71,11 @@ internal fun ProgressScreen(
                 OverallMetrics(totals = progress.overall)
                 progress.lastResult?.let { LastLessonTile(result = it, scope = lastLesson) }
                 if (progress.directions.isNotEmpty()) {
-                    SectionHeader(title = stringResource(R.string.learning_directions))
-                    Direction.entries.forEach { direction ->
-                        progress.directions[direction]?.let { DirectionMetrics(direction = direction, totals = it) }
+                    Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
+                        SectionHeader(title = stringResource(R.string.learning_directions))
+                        Direction.entries.forEach { direction ->
+                            progress.directions[direction]?.let { DirectionMetrics(direction = direction, totals = it) }
+                        }
                     }
                 }
             }
@@ -83,14 +88,14 @@ private fun OverallMetrics(totals: AnswerMetrics) {
     Column(modifier = Modifier.fillMaxWidth().enotSurface(color = Primary, shadows = EnotShadows.Card)
         .padding(Dimens.Space16), verticalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
         Text(text = stringResource(R.string.progress_overall), style = EnotTypography.Title, color = Surface)
-        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Dimens.Space16),
             verticalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
-            Column(modifier = Modifier.widthIn(min = 112.dp * LocalDensity.current.fontScale)) {
+            Column(modifier = Modifier.widthIn(min = Dimens.DirectionCardMinHeight * LocalDensity.current.fontScale)) {
                 Text(text = totals.correct.toString(), style = EnotTypography.Display, color = Surface)
                 Text(text = stringResource(R.string.progress_correct_out_of, totals.answered),
                     style = EnotTypography.BodySmall, color = Surface)
             }
-            Column(modifier = Modifier.widthIn(min = 112.dp * LocalDensity.current.fontScale)) {
+            Column(modifier = Modifier.widthIn(min = Dimens.DirectionCardMinHeight * LocalDensity.current.fontScale)) {
                 val accuracy = totals.accuracy
                 if (accuracy != null) {
                     Text(text = stringResource(R.string.progress_percent, accuracy), style = EnotTypography.Display, color = Accent)

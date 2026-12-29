@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -43,6 +44,7 @@ fun TopicCard(
     tile: Boolean = false,
     number: Int? = null,
 ) {
+    val largeText = LocalDensity.current.fontScale >= 1.3f
     val card = modifier.fillMaxWidth()
         .heightIn(min = if (compact) Dimens.MinTouchTarget + Dimens.Space16 else Dimens.DirectionCardMinHeight)
         .enotSurface(color = if (enabled) surfaceColor else Disabled,
@@ -63,22 +65,22 @@ fun TopicCard(
         return
     }
     Row(
-        modifier = card.padding(horizontal = Dimens.Space16, vertical = Dimens.Space12),
-        horizontalArrangement = Arrangement.spacedBy(Dimens.Space12),
+        modifier = card.padding(horizontal = if (largeText) Dimens.Space12 else Dimens.Space16, vertical = Dimens.Space12),
+        horizontalArrangement = Arrangement.spacedBy(if (largeText) Dimens.Space8 else Dimens.Space12),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (number != null) {
             Text(text = number.toString(), style = EnotTypography.Title, color = ink,
                 modifier = Modifier.enotSurface(color = Surface, radius = EnotRadius.Small)
-                    .padding(horizontal = Dimens.Space12, vertical = Dimens.Space4))
+                    .padding(horizontal = if (largeText) Dimens.Space8 else Dimens.Space12, vertical = Dimens.Space4))
         }
         leadingIcon?.let {
             Icon(painter = painterResource(it), contentDescription = null,
                 modifier = Modifier.size(Dimens.Icon), tint = ink)
         }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.Space4)) {
             Text(text = title, style = if (compact) EnotTypography.BodyStrong else EnotTypography.DirectionTitle,
-                color = TextPrimary)
+                color = if (enabled) TextPrimary else TextSecondary)
             if (description.isNotBlank()) {
                 Text(text = description, style = EnotTypography.Description, color = TextSecondary)
             }

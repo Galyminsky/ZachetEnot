@@ -39,12 +39,14 @@ fun MistakeCard(mistake: MistakeUi, modifier: Modifier = Modifier) {
         if (mistake.material.isNotBlank()) {
             TrainingMaterial(material = mistake.material)
         }
-        AnswerBlock(title = mistake.yourAnswerLabel, answer = mistake.yourAnswer, ink = Error, background = ErrorContainer)
+        AnswerBlock(title = mistake.yourAnswerLabel, answer = mistake.yourAnswer, ink = TextPrimary, background = ErrorContainer)
         AnswerBlock(title = mistake.correctLabel, answer = mistake.correctAnswer, ink = Success, background = SuccessContainer)
         if (mistake.ruleText.isNotBlank()) {
             HorizontalDivider(color = Border)
-            Text(text = mistake.ruleTitle, style = EnotTypography.CompactAction, color = Primary)
-            Text(text = mistake.ruleText, style = EnotTypography.TaskBody, color = TextPrimary)
+            Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space4)) {
+                Text(text = mistake.ruleTitle, style = EnotTypography.CompactAction, color = Primary)
+                Text(text = mistake.ruleText, style = EnotTypography.TaskBody, color = TextPrimary)
+            }
         }
     }
 }
@@ -54,6 +56,6 @@ private fun AnswerBlock(title: String, answer: String, ink: Color, background: C
     Column(modifier = Modifier.fillMaxWidth().enotSurface(color = background, radius = EnotRadius.Input)
         .padding(Dimens.Space12), verticalArrangement = Arrangement.spacedBy(Dimens.Space4)) {
         Text(text = title, style = EnotTypography.CompactAction, color = ink)
-        Text(text = answer, style = EnotTypography.ReviewBody, color = TextPrimary)
+        Text(text = answer, style = EnotTypography.TaskBody, color = TextPrimary)
     }
 }

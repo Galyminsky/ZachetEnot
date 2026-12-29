@@ -69,6 +69,7 @@ internal data class LearningState(
     val resetCompleted: Boolean = false,
     val progress: ProgressMetrics? = null,
     val lastLesson: LessonScope? = null,
+    val soundEnabled: Boolean = true,
     val storageBusy: Boolean = true,
     val storageError: Boolean = false,
     val storageErrorDismissible: Boolean = false,
@@ -92,6 +93,7 @@ internal data class LearningState(
 }
 
 internal sealed interface LearningEvent {
+    data class SetSound(val enabled: Boolean) : LearningEvent
     data class SelectGrade(val grade: Int) : LearningEvent
     data class OpenTab(val route: Route) : LearningEvent
     data class SelectDirection(val direction: Direction) : LearningEvent
@@ -132,7 +134,7 @@ internal class LearningViewModel(
     private val progressRepository: LearningProgressRepository,
     private val engine: TestEngine = TestEngine()
 ) : ViewModel() {
-    private val mutableState = MutableStateFlow(LearningState())
+    private val mutableState = MutableStateFlow(LearningState(soundEnabled = false))
     val state = mutableState.asStateFlow()
 
     private var loadJob: Job? = null
@@ -145,6 +147,8 @@ internal class LearningViewModel(
 
     init {
         storage {
+            val sound = progressRepository.soundEnabled()
+            mutableState.value = state.value.copy(soundEnabled = sound)
             mutableState.value = state.value.copy(grade = progressRepository.selectedGrade())
         }
     }
@@ -179,6 +183,18 @@ internal class LearningViewModel(
         ) return
 
         when (event) {
+            is LearningEvent.SetSound -> if (current.route == Route.SETTINGS && current.soundEnabled != event.enabled) {
+                storage {
+                    mutableState.value = state.value.copy(soundEnabled = event.enabled)
+                    var saved = false
+                    try {
+                        progressRepository.setSoundEnabled(event.enabled)
+                        saved = true
+                    } finally {
+                        if (!saved) mutableState.value = state.value.copy(soundEnabled = current.soundEnabled)
+                    }
+                }
+            }
             is LearningEvent.SelectGrade -> if (current.route == Route.CLASS && event.grade in AppCatalog.grades) {
                 storage {
                     val saved = progressRepository.selectClass(event.grade)
@@ -283,7 +299,7 @@ internal class LearningViewModel(
         val summary = state.value.summary.takeIf { state.value.grade == grade }
         mutableState.value = LearningState(
             route = route, grade = grade, summary = summary, progress = gradeProgress.metrics(grade, null),
-            storageBusy = state.value.storageBusy, lastLesson = lastLesson
+            soundEnabled = state.value.soundEnabled, storageBusy = state.value.storageBusy, lastLesson = lastLesson
         )
         loadJob = viewModelScope.launch {
             try {

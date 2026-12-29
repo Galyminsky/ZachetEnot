@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -28,12 +27,13 @@ import com.galyaminsky.zachetenot.ui.theme.TextPrimary
 fun MatchingRow(
     prompt: String, chosen: String?, locked: Boolean, onClick: () -> Unit,
     modifier: Modifier = Modifier, active: Boolean = false, correct: Boolean? = null, enabled: Boolean = true,
+    compact: Boolean = false,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().heightIn(min = Dimens.ButtonHeight)
+        modifier = modifier.fillMaxWidth().heightIn(min = answerMinHeight(compact))
             .answerSurface(selected = active || chosen != null, locked = locked, emphasized = active, correct = correct)
             .clickable(enabled = enabled && !locked, role = Role.Button, onClick = onClick)
-            .padding(horizontal = Dimens.Space16, vertical = Dimens.Space8),
+            .padding(horizontal = Dimens.Space12, vertical = answerVerticalPadding(compact)),
         horizontalArrangement = Arrangement.spacedBy(Dimens.Space12),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -43,7 +43,7 @@ fun MatchingRow(
                 Icon(painter = painterResource(R.drawable.ic_arrow_right), contentDescription = null,
                     modifier = Modifier.size(Dimens.SmallIcon).rotate(if (active) 90f else 0f), tint = Primary)
                 Text(text = chosen ?: stringResource(R.string.matching_choose),
-                    style = MaterialTheme.typography.bodyLarge, color = if (chosen == null) Primary else TextPrimary)
+                    style = EnotTypography.TaskBody, color = if (chosen == null) Primary else TextPrimary)
             }
         }
         if (correct != null) AnswerMark(correct = correct)
