@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.PreferencesSerializer
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.galyaminsky.zachetenot.domain.model.Answer
 import com.galyaminsky.zachetenot.domain.model.ConfirmedAnswer
@@ -29,6 +30,27 @@ import org.junit.rules.TemporaryFolder
 
 class DataStoreProgressRepositoryTest {
     @get:Rule val folder = TemporaryFolder()
+
+    @Test
+    fun wrongPreferenceTypesAreIsolatedAndCanBeReplacedWithoutLosingProgress() = runTest {
+        withStore(File(folder.root, "types.preferences_pb")) { store, preferences ->
+            val session = store.beginSession(4).session
+            store.record(4, session, answer(4, "1", 1), Direction.WORD, 1)
+            preferences.edit {
+                it[stringPreferencesKey("selected_grade")] = "2"
+                it[stringPreferencesKey("sound.enabled")] = "true"
+            }
+            assertNull(store.selectedGrade())
+            assertEquals(false, store.soundEnabled())
+            preferences.edit { it[intPreferencesKey("selected_grade")] = 5 }
+            assertNull(store.selectedGrade())
+            store.selectGrade(2)
+            store.setSoundEnabled(true)
+            assertEquals(2, store.selectedGrade())
+            assertTrue(store.soundEnabled())
+            assertEquals(1, store.read(4).answers.single().correct)
+        }
+    }
 
     @Test
     fun soundDefaultsToOnAndSurvivesGradeChangesResetAndReopen() = runTest {

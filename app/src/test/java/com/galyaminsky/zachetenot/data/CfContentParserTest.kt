@@ -114,6 +114,18 @@ class CfContentParserTest {
             "exactly once")
     }
 
+    @Test
+    fun rejectsUnreachableAlternativesButPreservesOtherUnicodeCharacters() {
+        for (key in listOf("", " ", " ответ", "ответ ")) {
+            for (answers in listOf("""["$key"]""", """["-","$key"]""")) {
+                val fields = input.replace("""["-"]""", answers)
+                rejects(pack(question("q", "text_input", fields)), "question q, field f2")
+            }
+        }
+        val valid = input.replace("""["-"]""", """["а  б","\tа","\u00a0"]""")
+        ContentParser.parse(pack(question("q", "text_input", valid)), expectedGrade = 1)
+    }
+
     private fun rejects(json: String, message: String, expectedGrade: Int = 1) {
         val error = assertThrows(IllegalArgumentException::class.java) {
             ContentParser.parse(json, expectedGrade)

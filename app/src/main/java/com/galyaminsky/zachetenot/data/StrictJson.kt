@@ -40,8 +40,10 @@ internal object StrictJson {
                 skipWhitespace()
                 val start = offset
                 readString()
-                val token = source.substring(start, offset)
-                val key = (Json.parseToJsonElement(token) as JsonPrimitive).content
+                val raw = source.substring(start + 1, offset - 1)
+                val key = if ('\\' in raw) {
+                    (Json.parseToJsonElement(source.substring(start, offset)) as JsonPrimitive).content
+                } else raw
                 if (!keys.add(key)) invalid("Duplicate JSON key '$key'")
                 expect(':')
                 readValue(depth + 1)

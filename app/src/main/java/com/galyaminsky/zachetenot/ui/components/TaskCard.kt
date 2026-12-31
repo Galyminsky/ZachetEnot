@@ -58,8 +58,10 @@ private val glossaryEntryBreak = Regex("(?<=\\.)\\s+(?=\\p{Lu})")
 
 @Composable
 private fun TrainingMaterialPanel(material: String, glossaryHeading: String? = null) {
-    val rows = material.lineSequence().map { it.split('|') }.toList()
-    val columns = rows.first().size
+    val rows = if (glossaryHeading == null && '|' in material) {
+        material.lineSequence().map { it.split('|') }.toList()
+    } else emptyList()
+    val columns = rows.firstOrNull()?.size ?: 0
     val isTable = rows.size > 1 && columns > 1 && rows.all { it.size == columns }
     Column(
         modifier = Modifier.fillMaxWidth().enotSurface(color = if (glossaryHeading == null) Selected else Warm, radius = EnotRadius.Input,

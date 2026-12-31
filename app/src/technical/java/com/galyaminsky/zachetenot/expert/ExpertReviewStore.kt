@@ -65,8 +65,11 @@ internal class ExpertReviewStore(private val dataStore: DataStore<Preferences>) 
         preferences[decisionsKey] = Json.encodeToString(records)
     }.records()
 
-    private fun Preferences.records(): List<ExpertRecord> =
-        get(decisionsKey)?.let { Json.decodeFromString<List<ExpertRecord>>(it) }.orEmpty()
+    private fun Preferences.records(): List<ExpertRecord> {
+        val stored = asMap()[decisionsKey] ?: return emptyList()
+        require(stored is String) { "Invalid preference type for decisions" }
+        return Json.decodeFromString<List<ExpertRecord>>(stored)
+    }
 }
 
 @Serializable

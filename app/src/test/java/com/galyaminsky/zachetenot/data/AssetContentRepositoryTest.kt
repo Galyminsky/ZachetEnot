@@ -2,6 +2,9 @@ package com.galyaminsky.zachetenot.data
 
 import com.galyaminsky.zachetenot.domain.model.Direction
 import com.galyaminsky.zachetenot.domain.test.TestEngine
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -9,6 +12,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.w3c.dom.Element
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -82,6 +86,26 @@ class AssetContentRepositoryTest {
             }
         }
         assertEquals(1500, allIds.size)
+    }
+
+    @Test
+    fun cancellationAtStreamCloseSkipsParsingInvalidContent() = runTest {
+        var failure: Throwable? = null
+        val load = launch {
+            val request = coroutineContext.job
+            val repository = AssetContentRepository {
+                object : ByteArrayInputStream("{".toByteArray()) {
+                    override fun close() {
+                        super.close()
+                        request.cancel()
+                    }
+                }
+            }
+            failure = runCatching { repository.loadContent(1) }.exceptionOrNull()
+        }
+        load.join()
+        assertTrue(load.isCancelled)
+        assertTrue(failure is CancellationException)
     }
 
     @Test

@@ -162,10 +162,13 @@ internal class LearningViewModel(
     private var soundRestored = false
 
     init {
-        storage(StorageOperation.INITIAL_READ) {
-            restoreSoundIfNeeded()
-            mutableState.value = state.value.copy(grade = progressRepository.selectedGrade())
-        }
+        storage(StorageOperation.INITIAL_READ) { restorePreferences() }
+    }
+
+    private suspend fun restorePreferences() {
+        restoreSoundIfNeeded()
+        val grade = progressRepository.selectedGrade()
+        mutableState.value = state.value.copy(grade = grade)
     }
 
     private suspend fun restoreSoundIfNeeded() {
@@ -208,8 +211,7 @@ internal class LearningViewModel(
                     mutableState.value = LearningState(
                         soundEnabled = false, storageOperation = StorageOperation.INITIAL_READ,
                     )
-                    restoreSoundIfNeeded()
-                    mutableState.value = state.value.copy(grade = progressRepository.selectedGrade())
+                    restorePreferences()
                 }
             }
             if (event == LearningEvent.DismissStorageError && current.storageErrorDismissible) {
@@ -303,8 +305,10 @@ internal class LearningViewModel(
                 val grade = current.grade ?: return
                 mutableState.value = current.copy(confirmReset = false)
                 storage(StorageOperation.RESET) {
-                    updateProgress(progressRepository.reset(grade))
-                    mutableState.value = state.value.copy(summary = null, lastLesson = null, resetCompleted = true)
+                    val metrics = updateProgress(progressRepository.reset(grade))
+                    mutableState.value = state.value.copy(
+                        progress = metrics, summary = null, lastLesson = null, resetCompleted = true
+                    )
                 }
             }
             LearningEvent.RetryStorage, LearningEvent.DismissStorageError, LearningEvent.LeaveAfterStorageError,
@@ -314,11 +318,10 @@ internal class LearningViewModel(
 
     private fun storage(
         operation: StorageOperation,
-        dismissible: Boolean = true,
         retrying: Boolean = false,
         action: suspend () -> Unit,
     ) {
-        retryStorage = { storage(operation, dismissible, retrying = true, action = action) }
+        retryStorage = { storage(operation, retrying = true, action = action) }
         mutableState.value = state.value.copy(
             storageBusy = true, storageError = false, storageOperation = operation,
             retryingStorage = retrying, corruptGrade = null, corruptStore = false,
@@ -334,34 +337,35 @@ internal class LearningViewModel(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: CorruptClassProgress) {
-                showStorageError(dismissible, corruptGrade = error.grade)
+                showStorageError(corruptGrade = error.grade)
             } catch (_: CorruptionException) {
-                showStorageError(dismissible, corruptStore = true)
+                showStorageError(corruptStore = true)
             } catch (_: IOException) {
-                showStorageError(dismissible)
+                showStorageError()
             } catch (_: IllegalArgumentException) {
-                showStorageError(dismissible)
+                showStorageError()
             }
         }
     }
 
-    private fun showStorageError(dismissible: Boolean, corruptGrade: Int? = null, corruptStore: Boolean = false) {
-        mutableState.value = state.value.copy(
-            storageBusy = false, storageError = true, storageErrorDismissible = dismissible,
+    private fun showStorageError(corruptGrade: Int? = null, corruptStore: Boolean = false) {
+        val current = state.value
+        // The session may already have accepted the answer, even if recovery failed.
+        mutableState.value = current.copy(
+            storageBusy = false, storageError = true, storageErrorDismissible = current.route != Route.SESSION,
             retryingStorage = false, corruptGrade = corruptGrade, corruptStore = corruptStore,
         )
     }
 
-    private fun updateProgress(progress: GradeProgress) {
+    private fun updateProgress(progress: GradeProgress): ProgressMetrics? {
         gradeProgress = progress
         val current = state.value
-        val grade = current.grade ?: return
-        mutableState.value = current.copy(progress = progress.metrics(grade, content?.questions))
+        return current.grade?.let { progress.metrics(it, content?.questions) } ?: current.progress
     }
 
     private fun applySessionProgress(saved: ClassProgress, number: Long): Boolean {
-        updateProgress(saved.progress)
-        mutableState.value = state.value.copy(lastLesson = saved.lastLesson)
+        val metrics = updateProgress(saved.progress)
+        mutableState.value = state.value.copy(progress = metrics, lastLesson = saved.lastLesson)
         if (saved.progress.session == number) return true
         leaveLesson(sessionOrigin)
         mutableState.value = state.value.copy(sessionExpired = true)
@@ -430,13 +434,13 @@ internal class LearningViewModel(
         val prepared = engine.startSession(bank.questions, grade, direction, progress = gradeProgress,
             questionIds = section?.questionIds) ?: return
         storage(StorageOperation.START_LESSON) {
-            updateProgress(progressRepository.beginSession(grade))
+            val metrics = updateProgress(progressRepository.beginSession(grade))
             sessionNumber = gradeProgress.session
             session = prepared
             sessionOrigin = origin
             mutableState.value = state.value.copy(
                 route = Route.SESSION, direction = direction, section = section,
-                current = prepared.questionUi(), summary = null,
+                current = prepared.questionUi(), summary = null, progress = metrics,
             )
             if (choosingTopic && section != null) {
                 report(LearningAnalyticsEvent.TOPIC_SELECTED, grade, direction, section.id)
@@ -458,12 +462,12 @@ internal class LearningViewModel(
                 val timestamp = System.currentTimeMillis()
                 val direction = requireNotNull(screen.question.direction)
                 val number = sessionNumber
-                storage(StorageOperation.SAVE_ANSWER, dismissible = false) {
+                storage(StorageOperation.SAVE_ANSWER) {
                     val progress = progressRepository.record(confirmation.grade, number, confirmation, direction, timestamp)
                     if (progress.session == number) {
-                        updateProgress(progress)
+                        val metrics = updateProgress(progress)
                         mutableState.value = state.value.copy(
-                            current = screen.copy(confirmation = confirmation, selectedLeftId = null)
+                            progress = metrics, current = screen.copy(confirmation = confirmation, selectedLeftId = null)
                         )
                     } else {
                         applySessionProgress(progressRepository.snapshot(confirmation.grade), number)
@@ -476,7 +480,7 @@ internal class LearningViewModel(
                     val grade = requireNotNull(current.grade)
                     val number = sessionNumber
                     val lesson = LessonScope(requireNotNull(current.direction), current.section?.id, current.section?.title)
-                    storage(StorageOperation.SAVE_RESULT, dismissible = false) {
+                    storage(StorageOperation.SAVE_RESULT) {
                         val saved = progressRepository.finish(
                             grade, number, LastResult(summary.result.correctCount, summary.result.totalCount), lesson
                         )

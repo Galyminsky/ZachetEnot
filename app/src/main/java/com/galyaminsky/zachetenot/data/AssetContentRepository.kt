@@ -4,6 +4,7 @@ import android.content.Context
 import com.galyaminsky.zachetenot.domain.content.ContentRepository
 import com.galyaminsky.zachetenot.domain.model.ContentBundle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.io.InputStream
@@ -33,6 +34,7 @@ class AssetContentRepository internal constructor(
             } catch (error: IOException) {
                 throw IOException("Cannot read content asset '$path'", error)
             }
+            ensureActive()
             try {
                 parse(content)
             } catch (error: IllegalArgumentException) {

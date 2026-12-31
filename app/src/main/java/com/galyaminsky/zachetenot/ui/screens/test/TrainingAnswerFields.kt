@@ -114,8 +114,7 @@ private fun MatchingFields(
 ) {
     val pairs = answer?.pairs.orEmpty()
     val selected = pairs.associate { it.leftId to it.rightId }
-    val owners = pairs.associate { it.rightId to it.leftId }
-    val expected = task.pairs.associate { it.leftId to it.rightId }
+    val expected = if (locked) task.pairs.associate { it.leftId to it.rightId } else emptyMap()
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
         task.left.forEachIndexed { index, item ->
             key(item.id) {
@@ -138,6 +137,7 @@ private fun MatchingFields(
                         Text(text = stringResource(R.string.learning_match_for, item.text),
                             style = EnotTypography.Label,
                             color = if (compact) Primary else TextPrimary, modifier = Modifier.padding(vertical = Dimens.Space4))
+                        val owners = pairs.associate { it.rightId to it.leftId }
                         task.right.forEach { option ->
                             key(option.id) {
                                 val owner = owners[option.id]?.takeUnless { it == item.id }
@@ -169,7 +169,6 @@ private fun SequenceFields(
     onAction: (AnswerAction) -> Unit, compact: Boolean,
 ) {
     val order = answer?.orderIds.orEmpty()
-    val items = task.items.associateBy { it.id }
     val currentOrder by rememberUpdatedState(order)
     val dispatch by rememberUpdatedState(onAction)
     val placements = remember(task) { mutableMapOf<String, Pair<Float, Int>>() }
@@ -182,6 +181,7 @@ private fun SequenceFields(
 
     Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
         if (order.isNotEmpty()) {
+            val items = task.items.associateBy { it.id }
             if (!locked) Text(text = stringResource(R.string.learning_sequence_order),
                 style = EnotTypography.Label, color = Primary)
             Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
@@ -267,7 +267,8 @@ private fun SequenceFields(
         }
         if (!locked && order.size < task.items.size) {
             Text(text = stringResource(R.string.learning_sequence_available), style = EnotTypography.Label, color = Primary)
-            task.items.filterNot { it.id in order }.forEach { item ->
+            task.items.forEach { item ->
+                if (item.id in order) return@forEach
                 key(item.id) {
                     SequenceItem(text = item.text, position = null, locked = false, enabled = enabled,
                         compact = compact, clickLabel = stringResource(R.string.learning_sequence_add),

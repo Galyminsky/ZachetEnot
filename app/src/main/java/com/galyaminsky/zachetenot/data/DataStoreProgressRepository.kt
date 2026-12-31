@@ -89,15 +89,17 @@ internal class DataStoreProgressRepository(
     private val selectedGradeKey = intPreferencesKey("selected_grade")
     private val soundKey = booleanPreferencesKey("sound.enabled")
 
-    override suspend fun soundEnabled(): Boolean = dataStore.data.first()[soundKey] ?: true
+    override suspend fun soundEnabled(): Boolean {
+        val stored = dataStore.data.first().asMap()[soundKey] ?: return true
+        return stored as? Boolean ?: false
+    }
 
     override suspend fun setSoundEnabled(enabled: Boolean) {
         dataStore.edit { it[soundKey] = enabled }
     }
 
-    override suspend fun selectedGrade(): Int? = dataStore.data.first()[selectedGradeKey]?.also {
-        require(it in 1..4)
-    }
+    override suspend fun selectedGrade(): Int? =
+        (dataStore.data.first().asMap()[selectedGradeKey] as? Int)?.takeIf { it in 1..4 }
 
     override suspend fun snapshot(grade: Int): ClassProgress = dataStore.data.first().snapshot(grade)
 

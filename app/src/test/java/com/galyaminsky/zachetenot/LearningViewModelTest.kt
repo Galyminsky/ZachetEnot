@@ -25,8 +25,10 @@ import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -257,6 +259,77 @@ class LearningViewModelTest {
             ),
             analytics.events,
         )
+    }
+
+    @Test
+    fun savedAnswerAndProgressArePublishedTogether() = withMain {
+        val viewModel = enterDirection()
+        viewModel.onEvent(LearningEvent.StartLesson(wordSection))
+        runCurrent()
+        val observed = mutableListOf<LearningState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.state.collect { observed += it }
+        }
+        viewModel.answer(AnswerAction.Choose("b"))
+        viewModel.answer(AnswerAction.Confirm)
+        runCurrent()
+
+        val recorded = observed.filter { it.progress?.overall?.answered == 1 }
+        assertTrue(recorded.isNotEmpty())
+        assertTrue(recorded.all { it.current?.confirmation != null })
+    }
+
+    @Test
+    fun failedClassRecoveryAfterConfirmKeepsRetryInsteadOfReopeningTheQuestion() = withMain {
+        val progress = MemoryProgress()
+        val viewModel = enterDirection(progress)
+        viewModel.onEvent(LearningEvent.StartLesson(wordSection))
+        runCurrent()
+        progress.damagedClass = 1
+        progress.failRecovery = true
+        viewModel.answer(AnswerAction.Choose("b"))
+        viewModel.answer(AnswerAction.Confirm)
+        runCurrent()
+        assertEquals(1, viewModel.state.value.corruptGrade)
+        viewModel.onEvent(LearningEvent.RecoverClassProgress)
+        runCurrent()
+        assertNull(viewModel.state.value.corruptGrade)
+        viewModel.onEvent(LearningEvent.DismissStorageError)
+        viewModel.answer(AnswerAction.Confirm)
+        assertTrue(viewModel.state.value.canLeaveAfterStorageError)
+
+        progress.failRecovery = false
+        viewModel.onEvent(LearningEvent.RetryStorage)
+        runCurrent()
+        assertEquals(Route.HOME, viewModel.state.value.route)
+        assertFalse(viewModel.state.value.storageError)
+    }
+
+    @Test
+    fun failedStoreArchiveAfterConfirmAllowsExitWithoutCompletion() = withMain {
+        val progress = MemoryProgress()
+        val analytics = RecordedAnalytics()
+        val viewModel = enterDirection(progress, analytics)
+        viewModel.onEvent(LearningEvent.StartLesson(wordSection))
+        runCurrent()
+        progress.damagedStore = true
+        progress.failRecovery = true
+        viewModel.answer(AnswerAction.Choose("b"))
+        viewModel.answer(AnswerAction.Confirm)
+        runCurrent()
+        assertTrue(viewModel.state.value.corruptStore)
+        viewModel.onEvent(LearningEvent.RecoverProgressStore)
+        runCurrent()
+        assertFalse(viewModel.state.value.corruptStore)
+        viewModel.onEvent(LearningEvent.DismissStorageError)
+        assertTrue(viewModel.state.value.canLeaveAfterStorageError)
+        viewModel.onEvent(LearningEvent.LeaveAfterStorageError)
+        viewModel.onEvent(LearningEvent.RetryStorage)
+        runCurrent()
+        assertEquals(Route.TOPICS, viewModel.state.value.route)
+        assertFalse(viewModel.state.value.storageError)
+        assertEquals(1, analytics.events.count { it.event == LearningAnalyticsEvent.TRAINING_ABANDONED })
+        assertTrue(analytics.events.none { it.event == LearningAnalyticsEvent.TRAINING_COMPLETED })
     }
 
     @Test
@@ -635,6 +708,7 @@ class LearningViewModelTest {
         var finishAttempts = 0
         var damagedClass: Int? = null
         var damagedStore = false
+        var failRecovery = false
         var soundWriteGate: CompletableDeferred<Unit>? = null
         private var sound = true
         var failNextSoundRead = false
@@ -663,10 +737,14 @@ class LearningViewModelTest {
             return ClassProgress(selectGrade(grade), lessons[grade])
         }
         override suspend fun recoverClass(grade: Int): ClassProgress {
+            if (failRecovery) throw IOException("Fixture class recovery error")
             if (damagedClass == grade) damagedClass = null
             return selectClass(grade)
         }
-        override suspend fun recoverStore() { damagedStore = false }
+        override suspend fun recoverStore() {
+            if (failRecovery) throw IOException("Fixture archive error")
+            damagedStore = false
+        }
         override suspend fun beginSession(grade: Int): GradeProgress {
             if (failNextStart) {
                 failNextStart = false
@@ -675,6 +753,8 @@ class LearningViewModelTest {
             return read(grade).beginSession().also { grades[grade] = it }
         }
         override suspend fun record(grade: Int, session: Long, answer: ConfirmedAnswer, direction: Direction, timestamp: Long): GradeProgress {
+            if (damagedStore) throw CorruptionException("Fixture damaged file")
+            if (damagedClass == grade) throw CorruptClassProgress(grade, IllegalArgumentException("Fixture damaged class"))
             if (failNextWrite) {
                 failNextWrite = false
                 throw IOException("Fixture write error")

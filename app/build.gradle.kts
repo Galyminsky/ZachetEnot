@@ -40,7 +40,7 @@ android {
     }
     buildFeatures {
         compose = true
-        buildConfig = true
+        buildConfig = false
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
@@ -53,6 +53,11 @@ tasks.withType<com.google.gms.googleservices.GoogleServicesTask>().configureEach
 }
 
 dependencies {
+    constraints {
+        add("releaseImplementation", "com.google.guava:guava:33.7.2-android") {
+            because("Fix Guava CVE-2020-8908, CVE-2023-2976 and CVE-2026-102554 in Measurement")
+        }
+    }
     releaseImplementation(platform(libs.firebase.bom))
     releaseImplementation(libs.firebase.analytics)
     implementation(project(":learning-core"))

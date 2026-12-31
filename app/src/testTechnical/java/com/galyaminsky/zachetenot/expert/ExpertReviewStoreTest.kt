@@ -1,8 +1,12 @@
 package com.galyaminsky.zachetenot.expert
 
+import androidx.datastore.core.DataStore
 import androidx.datastore.core.okio.OkioStorage
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.PreferencesSerializer
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import com.galyaminsky.zachetenot.data.DataStoreProgressRepository
 import com.galyaminsky.zachetenot.domain.content.ContentRepository
 import com.galyaminsky.zachetenot.domain.model.Answer
@@ -48,7 +52,7 @@ class ExpertReviewStoreTest {
         val otherRevision = record("Z87-R2").copy(reference = revision.reference.copy(
             questionVersion = "Z87-R2", manifestId = "TECH-Z87-RU01-other", sourceDecisionId = "TECH-Z87-RU01-PILOT-0001-Z87-R2"
         ))
-        withStores { expert, progress ->
+        withStores { expert, progress, _ ->
             val session = progress.beginSession(1).session
             progress.record(1, session,
                 ConfirmedAnswer("RU01-PILOT-0001", "Z87-R1", 1, "skill", Answer.SingleChoice("a"), 1, ""),
@@ -58,7 +62,7 @@ class ExpertReviewStoreTest {
             expert.save(otherRevision)
             assertEquals(1, progress.read(1).answers.single().answered)
         }
-        withStores { expert, progress ->
+        withStores { expert, progress, _ ->
             assertEquals(setOf(updated, otherRevision), expert.read().toSet())
             progress.reset(1)
             assertTrue(progress.read(1).answers.isEmpty())
@@ -125,7 +129,7 @@ class ExpertReviewStoreTest {
     fun dirtyCommentBlocksSequentialNavigationAndBackUntilDiscardIsConfirmed() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
-            withStores { store, _ ->
+            withStores { store, _, _ ->
                 val ref = record("Z87-R1").reference
                 val first = Question(id = ref.questionId, topicId = "topic", ruleId = "rule", text = "Вопрос",
                     task = QuestionTask.SingleChoice(listOf(Option("a", "А"), Option("b", "Б")), "a"),
@@ -158,7 +162,20 @@ class ExpertReviewStoreTest {
         }
     }
 
-    private suspend fun withStores(block: suspend (ExpertReviewStore, DataStoreProgressRepository) -> Unit) {
+    @Test
+    fun invalidDecisionsTypeBlocksReadAndSaveWithoutOverwritingData() = runTest {
+        withStores { expert, _, preferences ->
+            val key = intPreferencesKey("decisions")
+            preferences.edit { it[key] = 42 }
+            assertTrue(runCatching { expert.read() }.exceptionOrNull() is IllegalArgumentException)
+            assertTrue(runCatching { expert.save(record("Z87-R1")) }.exceptionOrNull() is IllegalArgumentException)
+            assertEquals(42, preferences.data.first()[key])
+        }
+    }
+
+    private suspend fun withStores(
+        block: suspend (ExpertReviewStore, DataStoreProgressRepository, DataStore<Preferences>) -> Unit,
+    ) {
         val job = SupervisorJob()
         val scope = CoroutineScope(job + Dispatchers.IO)
         fun createStore(name: String) = PreferenceDataStoreFactory.create(
@@ -168,9 +185,9 @@ class ExpertReviewStoreTest {
             }
         )
         try {
-            val expert = ExpertReviewStore(createStore("expert.preferences_pb"))
+            val preferences = createStore("expert.preferences_pb")
             val progress = DataStoreProgressRepository(createStore("progress.preferences_pb"))
-            block(expert, progress)
+            block(ExpertReviewStore(preferences), progress, preferences)
         } finally {
             job.cancelAndJoin()
         }

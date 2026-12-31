@@ -22,6 +22,11 @@ object ContentParser {
         "difficulty", "format", "text", "stimulus", "explanation", "evidenceRefs", "decisionId"
     )
 
+    private val choiceFields = questionFields + setOf("options", "correctOptionId")
+    private val inputFields = questionFields + "fields"
+    private val matchingFields = questionFields + setOf("left", "right", "pairs")
+    private val sequenceFields = questionFields + setOf("items", "orderIds")
+
     fun parse(json: String, expectedGrade: Int): ContentBundle {
         require(expectedGrade in 1..4) { "Expected class from 1 to 4: $expectedGrade" }
         val root = StrictJson.parse(json).asObject("Package")
@@ -64,22 +69,27 @@ object ContentParser {
     }
 
     private fun JsonObject.readQuestion(grade: Int, topicId: String, ruleId: String): Question {
+        val questionId = nonBlank("id")
         val task = when (val format = string("format")) {
             "single_choice" -> {
-                requireFields(questionFields + setOf("options", "correctOptionId"))
+                requireFields(choiceFields)
                 QuestionTask.SingleChoice(readOptions("options"), nonBlank("correctOptionId"))
             }
             "text_input" -> {
-                requireFields(questionFields + "fields")
+                requireFields(inputFields)
                 QuestionTask.TextInput(readObjects("fields") {
                     requireFields("id", "label", "acceptedAnswers")
+                    val fieldId = nonBlank("id")
                     val acceptedAnswers = strings("acceptedAnswers")
                     require(acceptedAnswers.isNotEmpty()) { "acceptedAnswers must not be empty" }
-                    TextField(nonBlank("id"), nonBlank("label"), acceptedAnswers)
+                    require(acceptedAnswers.all { it.isNotEmpty() && it == it.trim(' ') }) {
+                        "Unreachable acceptedAnswers value in question $questionId, field $fieldId"
+                    }
+                    TextField(fieldId, nonBlank("label"), acceptedAnswers)
                 })
             }
             "matching" -> {
-                requireFields(questionFields + setOf("left", "right", "pairs"))
+                requireFields(matchingFields)
                 val left = readOptions("left")
                 val right = readOptions("right")
                 require(left.isNotEmpty() && right.isNotEmpty()) { "Both matching columns must contain elements" }
@@ -91,7 +101,7 @@ object ContentParser {
                 QuestionTask.Matching(left, right, pairs)
             }
             "sequence" -> {
-                requireFields(questionFields + setOf("items", "orderIds"))
+                requireFields(sequenceFields)
                 val items = readOptions("items")
                 require(items.isNotEmpty()) { "Sequence items must not be empty" }
                 QuestionTask.Sequence(items, strings("orderIds"))
@@ -108,7 +118,7 @@ object ContentParser {
         require(evidence.toSet().size == evidence.size) { "Duplicate evidenceRefs entry" }
 
         return Question(
-            id = nonBlank("id"),
+            id = questionId,
             topicId = topicId,
             ruleId = ruleId,
             text = nonBlank("text"),
@@ -142,10 +152,8 @@ object ContentParser {
     private fun JsonObject.requireFields(vararg expected: String) = requireFields(expected.toSet())
 
     private fun JsonObject.requireFields(expected: Set<String>) {
-        val missing = expected - keys
-        val unexpected = keys - expected
-        require(missing.isEmpty() && unexpected.isEmpty()) {
-            "Invalid fields, missing=$missing, unexpected=$unexpected"
+        require(keys == expected) {
+            "Invalid fields, missing=${expected - keys}, unexpected=${keys - expected}"
         }
     }
 
