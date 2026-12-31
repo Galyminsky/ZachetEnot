@@ -1,115 +1,112 @@
 package com.galyaminsky.zachetenot.ui.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import com.galyaminsky.zachetenot.ui.theme.Border
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
 import com.galyaminsky.zachetenot.R
-import com.galyaminsky.zachetenot.domain.progress.TopicStatus
-import com.galyaminsky.zachetenot.ui.theme.Border
-import com.galyaminsky.zachetenot.ui.theme.Disabled
 import com.galyaminsky.zachetenot.ui.theme.Dimens
+import com.galyaminsky.zachetenot.ui.theme.Disabled
+import com.galyaminsky.zachetenot.ui.theme.EnotRadius
+import com.galyaminsky.zachetenot.ui.theme.EnotShadows
+import com.galyaminsky.zachetenot.ui.theme.EnotTypography
 import com.galyaminsky.zachetenot.ui.theme.Primary
-import com.galyaminsky.zachetenot.ui.theme.Selected
-import com.galyaminsky.zachetenot.ui.theme.Success
-import com.galyaminsky.zachetenot.ui.theme.SuccessContainer
 import com.galyaminsky.zachetenot.ui.theme.Surface
-import com.galyaminsky.zachetenot.ui.theme.TextDisabled
 import com.galyaminsky.zachetenot.ui.theme.TextPrimary
 import com.galyaminsky.zachetenot.ui.theme.TextSecondary
 
 @Composable
 fun TopicCard(
-    number: Int,
     title: String,
-    description: String,
-    status: TopicStatus,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    description: String = "",
+    @DrawableRes leadingIcon: Int? = null,
+    surfaceColor: Color = Surface,
+    accentColor: Color = Primary,
+    enabled: Boolean = true,
+    compact: Boolean = false,
+    tile: Boolean = false,
+    number: Int? = null,
+    homeDirection: Boolean = false,
+    settingsRow: Boolean = false,
 ) {
-    val backgroundColor = if (status == TopicStatus.AVAILABLE) Selected else Surface
-    val borderColor = if (status == TopicStatus.AVAILABLE) Primary else Border
-    val borderWidth = if (status == TopicStatus.AVAILABLE) Dimens.BorderWidthSelected else Dimens.BorderWidth
-    val badgeColor = when (status) {
-        TopicStatus.AVAILABLE -> Primary
-        TopicStatus.PASSED -> SuccessContainer
-        TopicStatus.LOCKED -> Disabled
-    }
-    val numberColor = when (status) {
-        TopicStatus.PASSED -> Success
-        TopicStatus.LOCKED -> TextDisabled
-        TopicStatus.AVAILABLE -> Surface
-    }
-    val titleColor = if (status == TopicStatus.LOCKED) TextSecondary else TextPrimary
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
-            .background(backgroundColor)
-            .border(borderWidth, borderColor, MaterialTheme.shapes.large)
-            .clickable(enabled = status != TopicStatus.LOCKED, role = Role.Button, onClick = onClick)
-            .padding(Dimens.Space16),
-        horizontalArrangement = Arrangement.spacedBy(Dimens.Space12),
-        verticalAlignment = Alignment.Top
-    ) {
-        Box(
-            modifier = Modifier.size(36.dp).clip(MaterialTheme.shapes.small).background(badgeColor),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "%02d".format(number),
-                style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, lineHeight = 18.sp),
-                color = numberColor
-            )
-        }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge.copy(lineHeight = 20.sp),
-                color = titleColor,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.sp),
-                color = TextSecondary
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                StatusChip(status)
-                if (status != TopicStatus.LOCKED) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_arrow_right),
-                        contentDescription = null,
-                modifier = Modifier.size(Dimens.Space20),
-                        tint = if (status == TopicStatus.AVAILABLE) Primary else TextSecondary
-                    )
+    val largeText = LocalDensity.current.fontScale >= 1.3f
+    val card = modifier.fillMaxWidth()
+        .heightIn(min = when {
+            settingsRow -> 78.dp
+            homeDirection && tile -> if (compact) 100.dp else Dimens.DirectionCardMinHeight
+            compact -> 64.dp
+            else -> Dimens.DirectionCardMinHeight
+        })
+        .enotSurface(color = if (enabled) surfaceColor else Disabled,
+            radius = if (homeDirection && !tile) EnotRadius.Button else if (settingsRow || tile) EnotRadius.Card else EnotRadius.Input,
+            border = if (settingsRow) BorderStroke(width = Dimens.BorderWidth, color = Border) else null,
+            shadows = if (enabled) EnotShadows.Subtle else emptyList())
+        .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+    val ink = if (enabled) accentColor else TextSecondary
+    if (tile) {
+        Column(modifier = card.padding(Dimens.Space12),
+            verticalArrangement = if (compact) Arrangement.spacedBy(6.dp) else Arrangement.SpaceBetween) {
+            Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
+                if (compact) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        leadingIcon?.let { Icon(painter = painterResource(it), contentDescription = null,
+                            modifier = Modifier.size(20.dp), tint = ink) }
+                        Text(text = title, style = EnotTypography.CompactAction, color = TextPrimary,
+                            modifier = Modifier.weight(1f))
+                    }
+                } else {
+                    leadingIcon?.let { Icon(painter = painterResource(it), contentDescription = null,
+                        modifier = Modifier.size(32.dp), tint = ink) }
+                    Text(text = title, style = EnotTypography.ActionLabel, color = TextPrimary)
                 }
             }
+            if (description.isNotBlank()) Text(text = description, style = EnotTypography.BodySmall, color = TextPrimary)
         }
+        return
+    }
+    Row(
+        modifier = card.padding(horizontal = if (largeText || homeDirection) Dimens.Space12 else Dimens.Space16,
+            vertical = if (homeDirection) Dimens.Space8 else Dimens.Space12),
+        horizontalArrangement = Arrangement.spacedBy(if (largeText) Dimens.Space8 else Dimens.Space12),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (number != null) {
+            Text(text = number.toString(), style = EnotTypography.Title, color = ink,
+                modifier = Modifier.enotSurface(color = Surface, radius = EnotRadius.Small)
+                    .padding(horizontal = if (largeText) Dimens.Space8 else Dimens.Space12, vertical = Dimens.Space4))
+        }
+        leadingIcon?.let {
+            Icon(painter = painterResource(it), contentDescription = null,
+                modifier = Modifier.size(Dimens.Icon), tint = ink)
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.Space4)) {
+            Text(text = title, style = if (compact || settingsRow) EnotTypography.CompactAction else EnotTypography.DirectionTitle,
+                color = if (enabled) TextPrimary else TextSecondary)
+            if (description.isNotBlank()) {
+                Text(text = description, style = EnotTypography.BodySmall, color = if (homeDirection) TextPrimary else TextSecondary)
+            }
+        }
+        Icon(painter = painterResource(R.drawable.ic_lucide_chevron_right), contentDescription = null,
+            modifier = Modifier.size(20.dp), tint = ink)
     }
 }

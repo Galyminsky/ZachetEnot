@@ -1,92 +1,103 @@
-﻿package com.galyaminsky.zachetenot.ui.screens.result
+package com.galyaminsky.zachetenot.ui.screens.result
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.galyaminsky.zachetenot.R
-import com.galyaminsky.zachetenot.ui.components.AppButton
-import com.galyaminsky.zachetenot.ui.components.AppButtonStyle
-import com.galyaminsky.zachetenot.ui.components.AppNavigationBar
-import com.galyaminsky.zachetenot.ui.components.NavItem
-import com.galyaminsky.zachetenot.ui.components.VariantHeader
-import com.galyaminsky.zachetenot.ui.theme.Background
-import com.galyaminsky.zachetenot.ui.theme.AttentionContainer
-import com.galyaminsky.zachetenot.ui.theme.Dimens
-import com.galyaminsky.zachetenot.ui.theme.Primary
-import com.galyaminsky.zachetenot.ui.theme.Selected
-import com.galyaminsky.zachetenot.ui.theme.Success
-import com.galyaminsky.zachetenot.ui.theme.SuccessContainer
-import com.galyaminsky.zachetenot.ui.theme.TextPrimary
-import com.galyaminsky.zachetenot.ui.theme.TextSecondary
+import com.galyaminsky.zachetenot.domain.model.TestResult
+import com.galyaminsky.zachetenot.ui.StudyPage
+import com.galyaminsky.zachetenot.ui.components.*
+import com.galyaminsky.zachetenot.ui.theme.*
 
 @Composable
-fun ResultScreen(state: ResultUiState, onReview: () -> Unit, onRetry: () -> Unit, onList: () -> Unit, modifier: Modifier = Modifier, reviewAvailable: Boolean = true, onHome: () -> Unit = onList, onProgress: () -> Unit = onList) {
-    if (!state.passed) {
-        Column(modifier = modifier.fillMaxSize().background(color = Background).padding(horizontal = Dimens.ScreenHorizontalPadding), verticalArrangement = Arrangement.spacedBy(Dimens.Space16)) {
-            Spacer(modifier = Modifier.height(Dimens.Space8))
-            VariantHeader(label = stringResource(R.string.variant_failed_status))
-            Column(modifier = Modifier.fillMaxWidth().background(color = AttentionContainer, MaterialTheme.shapes.large).padding(Dimens.Space24), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Dimens.Space16)) {
-                Image(painter = painterResource(R.drawable.figma_result_retry), contentDescription = null)
-                Text(text = stringResource(R.string.variant_failed_badge), style = MaterialTheme.typography.labelSmall, color = Primary, modifier = Modifier.background(color = com.galyaminsky.zachetenot.ui.theme.Surface, MaterialTheme.shapes.medium).padding(Dimens.Space8))
-                Text(text = stringResource(R.string.variant_failed_title), style = MaterialTheme.typography.headlineLarge, color = TextPrimary)
-                Text(text = state.failedNote ?: state.message, style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
-                Text(text = state.correctText, style = MaterialTheme.typography.titleLarge, color = TextPrimary)
-                Text(text = state.percentText, style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
-                Text(text = state.completionText, style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
-                Text(text = state.timeLabel + ": " + state.timeValue, style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
-            }
-            Row(modifier = Modifier.fillMaxWidth().background(color = com.galyaminsky.zachetenot.ui.theme.Surface, MaterialTheme.shapes.large).padding(Dimens.Space16), horizontalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
-                Text(text = stringResource(R.string.variant_failed_unlimited), style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
-            }
-            Spacer(modifier = Modifier.weight(1f))
-            if (reviewAvailable) AppButton(text = stringResource(R.string.variant_result_review), onClick = onReview, modifier = Modifier.fillMaxWidth())
-            AppButton(text = state.retryButton, onClick = onRetry, modifier = Modifier.fillMaxWidth(), style = AppButtonStyle.Secondary)
-            Spacer(modifier = Modifier.height(Dimens.Space8))
-        }
-        return
+fun ResultScreen(
+    contextLine: String,
+    title: String,
+    result: TestResult,
+    onReview: () -> Unit,
+    onRetry: () -> Unit,
+    onTopics: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val allCorrect = result.incorrectCount == 0
+    val noneCorrect = result.correctCount == 0
+    val artwork = when {
+        allCorrect -> R.drawable.raccoon_success
+        noneCorrect -> R.drawable.raccoon_thinking
+        else -> R.drawable.raccoon_happy
     }
-    Column(modifier = modifier.fillMaxSize().background(color = Background)) {
-        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Dimens.ScreenHorizontalPadding), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Dimens.Space16)) {
-            Spacer(modifier = Modifier.height(Dimens.Space8))
-            VariantHeader(label = stringResource(R.string.screen_result_label))
-            Spacer(modifier = Modifier.height(Dimens.Space16))
-            Image(painter = painterResource(R.drawable.figma_cup), contentDescription = null)
-            Text(text = stringResource(R.string.variant_result_passed), style = MaterialTheme.typography.labelSmall, color = Success, modifier = Modifier.background(color = SuccessContainer, MaterialTheme.shapes.medium).padding(Dimens.Space8))
-            Text(text = state.verdictTitle, style = MaterialTheme.typography.headlineLarge, color = TextPrimary)
-            Column(modifier = Modifier.fillMaxWidth().background(color = Selected, MaterialTheme.shapes.large).padding(Dimens.Space24), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
-                Text(text = state.correctText, style = MaterialTheme.typography.displayLarge, color = Primary)
-                Text(text = state.correctLabel, style = MaterialTheme.typography.bodyLarge, color = TextPrimary)
-                Text(text = state.percentText, style = MaterialTheme.typography.bodyLarge, color = Primary)
-                Text(text = state.completionText, style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
-                Text(text = state.timeLabel + ": " + state.timeValue, style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
-                Text(text = stringResource(R.string.variant_result_mastered), style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
+    StudyPage(modifier = modifier, topPadding = Dimens.Space16, bottomPadding = Dimens.Space12,
+        verticalArrangement = Arrangement.spacedBy(Dimens.Space20),
+        footer = {
+            Column(modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.Space8),
+                verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
+                if (!allCorrect) AppButton(text = stringResource(R.string.learning_review_errors), onClick = onReview,
+                    modifier = Modifier.fillMaxWidth())
+                AppButton(text = stringResource(R.string.learning_new_training), onClick = onRetry,
+                    modifier = Modifier.fillMaxWidth(), style = if (allCorrect) AppButtonStyle.Primary else AppButtonStyle.Secondary,
+                    outlineColor = Accent, textStyle = if (allCorrect) EnotTypography.ActionLabel else EnotTypography.CompactAction)
+                AppButton(text = stringResource(R.string.learning_back_to_topics), onClick = onTopics,
+                    modifier = Modifier.fillMaxWidth(), style = AppButtonStyle.Text)
             }
-            if (reviewAvailable) AppButton(text = stringResource(R.string.variant_result_review), onClick = onReview, modifier = Modifier.fillMaxWidth())
-            AppButton(text = stringResource(R.string.figma_result_topics), onClick = onList, modifier = Modifier.fillMaxWidth(), style = AppButtonStyle.Secondary)
-            Column(modifier = Modifier.fillMaxWidth().background(color = SuccessContainer, MaterialTheme.shapes.large).padding(Dimens.Space16), verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
-                Text(text = stringResource(R.string.variant_result_topic_passed), style = MaterialTheme.typography.titleLarge, color = Success)
-                Text(text = stringResource(R.string.variant_result_next), style = MaterialTheme.typography.bodyLarge, color = TextPrimary)
+        }) {
+        Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space4)) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
+                Text(text = stringResource(R.string.learning_result_title), style = EnotTypography.ResultLabel,
+                    color = TextPrimary, modifier = Modifier.weight(1f).semantics { heading() })
+                if (contextLine.isNotBlank()) InfoChip(text = contextLine)
             }
-            Spacer(modifier = Modifier.height(Dimens.Space8))
+            Text(text = title, style = EnotTypography.BodySmall, color = TextSecondary)
         }
-        AppNavigationBar(items = listOf(NavItem(stringResource(R.string.home_nav_home), R.drawable.ic_nav_home), NavItem(stringResource(R.string.home_nav_subjects), R.drawable.ic_nav_grid), NavItem(stringResource(R.string.nav_progress), R.drawable.ic_nav_progress)), selectedIndex = 1, onSelect = { index -> when (index) { 0 -> onHome(); 1 -> onList(); 2 -> onProgress() } })
+        Column(modifier = Modifier.fillMaxWidth().padding(top = Dimens.Space20, bottom = Dimens.Space8),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
+            Image(painter = painterResource(artwork), contentDescription = null, contentScale = ContentScale.Fit,
+                modifier = Modifier.widthIn(max = 206.dp).fillMaxWidth().aspectRatio(if (allCorrect) 1f else 206f / 188f))
+            Text(text = stringResource(when {
+                allCorrect -> R.string.learning_result_all_correct
+                noneCorrect -> R.string.learning_result_review
+                else -> R.string.learning_result_complete
+            }), style = EnotTypography.ResultTitle, color = TextPrimary, textAlign = TextAlign.Center)
+            if (!allCorrect) Text(text = stringResource(R.string.learning_result_support),
+                style = EnotTypography.Body, color = TextPrimary, textAlign = TextAlign.Center)
+        }
+        Row(modifier = Modifier.fillMaxWidth().enotSurface(color = Surface, radius = Dimens.Space20,
+            border = BorderStroke(width = Dimens.BorderWidth, color = Border), shadows = EnotShadows.Card)
+            .padding(horizontal = Dimens.Space16, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.Space8), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {},
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(text = stringResource(R.string.learning_score_fraction, result.correctCount, result.totalCount),
+                    style = EnotTypography.Display, color = SuccessInk, textAlign = TextAlign.Center)
+                Text(text = stringResource(R.string.learning_result_hits), style = EnotTypography.BodySmall,
+                    color = TextSecondary, textAlign = TextAlign.Center)
+            }
+            Column(modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {},
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(text = result.incorrectCount.toString(), style = EnotTypography.Display,
+                    color = if (allCorrect) TextPrimary else Error)
+                Text(text = stringResource(R.string.learning_result_misses), style = EnotTypography.BodySmall,
+                    color = TextSecondary, textAlign = TextAlign.Center)
+            }
+        }
+        Row(modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
+            .enotSurface(color = Selected, radius = 10.dp, shadows = emptyList())
+            .padding(horizontal = Dimens.Space12, vertical = Dimens.Space4),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
+            Text(text = stringResource(R.string.learning_result_count), style = EnotTypography.Body,
+                color = TextPrimary, modifier = Modifier.weight(1f))
+            Text(text = result.totalCount.toString(), style = EnotTypography.Title, color = Primary)
+        }
     }
 }
-
-

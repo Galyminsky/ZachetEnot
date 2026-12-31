@@ -1,67 +1,86 @@
 package com.galyaminsky.zachetenot.ui.screens.status
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.galyaminsky.zachetenot.ContentStatus
 import com.galyaminsky.zachetenot.R
+import com.galyaminsky.zachetenot.ui.StudyPage
 import com.galyaminsky.zachetenot.ui.components.AppButton
+import com.galyaminsky.zachetenot.ui.components.AppButtonStyle
 import com.galyaminsky.zachetenot.ui.components.VariantHeader
-import com.galyaminsky.zachetenot.ui.theme.Background
-import com.galyaminsky.zachetenot.ui.theme.Dimens
-import com.galyaminsky.zachetenot.ui.theme.InfoContainer
-import com.galyaminsky.zachetenot.ui.theme.Selected
-import com.galyaminsky.zachetenot.ui.theme.Surface
-import com.galyaminsky.zachetenot.ui.theme.TextPrimary
-import com.galyaminsky.zachetenot.ui.theme.TextSecondary
-import com.galyaminsky.zachetenot.ui.theme.Primary
-import com.galyaminsky.zachetenot.ui.theme.ZachetEnotTheme
-
-enum class StatusKind { Unavailable, NoContent }
+import com.galyaminsky.zachetenot.ui.components.enotSurface
+import com.galyaminsky.zachetenot.ui.theme.*
 
 @Composable
-fun StatusScreen(kind: StatusKind, onBack: () -> Unit, modifier: Modifier = Modifier, backToTopics: Boolean = true) {
-    val unavailable = kind == StatusKind.Unavailable
-    Column(modifier = modifier.fillMaxSize().background(color = Background).padding(horizontal = Dimens.ScreenHorizontalPadding)) {
-        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Dimens.Space16)) {
-            Spacer(modifier = Modifier.padding(Dimens.Space4))
-            VariantHeader(label = stringResource(R.string.status_screen_label))
-            Column(modifier = Modifier.fillMaxWidth().background(color = if (unavailable) Selected else InfoContainer, shape = MaterialTheme.shapes.large).padding(Dimens.Space24), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Dimens.Space16)) {
-                Image(painter = painterResource(if (unavailable) R.drawable.ic_status_lock else R.drawable.ic_status_document), contentDescription = null)
-                Text(text = stringResource(if (unavailable) R.string.status_unavailable_badge else R.string.status_no_content_badge), style = MaterialTheme.typography.labelSmall, color = Primary, modifier = Modifier.background(color = Surface, shape = MaterialTheme.shapes.medium).padding(Dimens.Space8))
-                Text(text = stringResource(if (unavailable) R.string.status_unavailable_title else R.string.status_no_content_title), style = MaterialTheme.typography.headlineLarge, color = TextPrimary, textAlign = TextAlign.Center)
-                Text(text = stringResource(if (unavailable) R.string.status_unavailable_message else R.string.status_no_content_message), style = MaterialTheme.typography.bodyLarge, color = TextSecondary, textAlign = TextAlign.Center)
-            }
-            Row(modifier = Modifier.fillMaxWidth().background(color = Surface, shape = MaterialTheme.shapes.large).padding(Dimens.Space16), horizontalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
-                Text(text = stringResource(R.string.variant_sparkle), style = MaterialTheme.typography.titleLarge, color = Primary)
-                Text(text = stringResource(if (unavailable) R.string.status_unavailable_note else R.string.status_no_content_note), style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
-            }
-        }
-        AppButton(text = stringResource(if (unavailable || !backToTopics) R.string.status_back else R.string.status_to_topics), onClick = onBack, modifier = Modifier.fillMaxWidth())
-        Spacer(modifier = Modifier.padding(Dimens.Space8))
+internal fun StatusScreen(status: ContentStatus, gradeLabel: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    StudyPage(modifier = modifier, centerBody = true, header = { VariantHeader(label = gradeLabel) }) {
+        ContentStatusPanel(status = status, onRetry = onRetry)
     }
 }
 
-@Preview(showBackground = true)
 @Composable
-private fun UnavailablePreview() { ZachetEnotTheme { StatusScreen(kind = StatusKind.Unavailable, onBack = {}) } }
-
-@Preview(showBackground = true)
-@Composable
-private fun NoContentPreview() { ZachetEnotTheme { StatusScreen(kind = StatusKind.NoContent, onBack = {}) } }
+internal fun ContentStatusPanel(status: ContentStatus, onRetry: () -> Unit, onSettings: (() -> Unit)? = null) {
+    if (status == ContentStatus.READY) return
+    val title = when (status) {
+        ContentStatus.LOADING -> R.string.learning_loading
+        ContentStatus.EMPTY -> R.string.learning_bank_empty
+        ContentStatus.UNAVAILABLE -> R.string.learning_bank_unavailable
+        ContentStatus.ERROR -> R.string.learning_bank_error
+        ContentStatus.READY -> return
+    }
+    val note = when (status) {
+        ContentStatus.EMPTY -> R.string.learning_bank_empty_note
+        ContentStatus.UNAVAILABLE -> R.string.learning_bank_unavailable_note
+        ContentStatus.ERROR -> R.string.learning_bank_error_note
+        else -> null
+    }
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
+        Column(
+            modifier = Modifier.fillMaxWidth().enotSurface(color = when (status) {
+                ContentStatus.ERROR -> ErrorContainer
+                ContentStatus.LOADING -> Selected
+                else -> Warm
+            }).padding(Dimens.Space16).semantics { liveRegion = LiveRegionMode.Polite },
+            verticalArrangement = Arrangement.spacedBy(Dimens.Space12),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
+                if (status == ContentStatus.LOADING) CircularProgressIndicator(
+                    modifier = Modifier.size(Dimens.Icon), color = Primary, strokeWidth = 2.dp)
+                else Icon(painter = painterResource(if (status == ContentStatus.ERROR) R.drawable.ic_lucide_circle_alert
+                    else R.drawable.ic_book_open), contentDescription = null,
+                    modifier = Modifier.size(22.dp), tint = if (status == ContentStatus.ERROR) Error else Primary)
+                Text(text = stringResource(title), style = EnotTypography.Title, color = TextPrimary,
+                    modifier = Modifier.weight(1f).semantics { heading() })
+            }
+            note?.let { Text(text = stringResource(it), style = EnotTypography.Body, color = TextPrimary) }
+            if (status == ContentStatus.ERROR) AppButton(text = stringResource(R.string.learning_reload),
+                onClick = onRetry, modifier = Modifier.fillMaxWidth())
+            if (status != ContentStatus.LOADING && onSettings != null) {
+                AppButton(text = stringResource(R.string.learning_content_settings), onClick = onSettings,
+                    modifier = Modifier.fillMaxWidth(), style = AppButtonStyle.Secondary, textStyle = EnotTypography.CompactAction)
+            }
+        }
+        if (status == ContentStatus.LOADING && onSettings != null) {
+            repeat(2) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
+                    repeat(2) {
+                        Spacer(modifier = Modifier.weight(1f).height(64.dp)
+                            .enotSurface(color = Disabled, shadows = emptyList()))
+                    }
+                }
+            }
+        }
+    }
+}

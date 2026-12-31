@@ -1,98 +1,101 @@
-﻿package com.galyaminsky.zachetenot.ui.screens.home
+package com.galyaminsky.zachetenot.ui.screens.home
 
-import androidx.annotation.DrawableRes
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.galyaminsky.zachetenot.ContentStatus
 import com.galyaminsky.zachetenot.R
-import com.galyaminsky.zachetenot.ui.components.AppNavigationBar
-import com.galyaminsky.zachetenot.ui.components.NavItem
-import com.galyaminsky.zachetenot.ui.components.StepProgressBar
-import com.galyaminsky.zachetenot.ui.components.VariantHeader
-import com.galyaminsky.zachetenot.ui.components.AppLogo
-import com.galyaminsky.zachetenot.ui.theme.AttentionContainer
-import com.galyaminsky.zachetenot.ui.theme.Background
-import com.galyaminsky.zachetenot.ui.theme.Dimens
-import com.galyaminsky.zachetenot.ui.theme.Disabled
-import com.galyaminsky.zachetenot.ui.theme.InfoContainer
-import com.galyaminsky.zachetenot.ui.theme.Primary
-import com.galyaminsky.zachetenot.ui.theme.Selected
-import com.galyaminsky.zachetenot.ui.theme.Surface
-import com.galyaminsky.zachetenot.ui.theme.TextPrimary
-import com.galyaminsky.zachetenot.ui.theme.TextSecondary
-import com.galyaminsky.zachetenot.ui.theme.CardShape20
-import com.galyaminsky.zachetenot.ui.theme.HeroShape22
-import com.galyaminsky.zachetenot.ui.theme.ProgressCounter
-import com.galyaminsky.zachetenot.ui.theme.ProgressPercent
-import com.galyaminsky.zachetenot.ui.theme.CardSymbol
-import com.galyaminsky.zachetenot.ui.theme.FactSymbol
-
-data class HomeSubjectUi(val id: String, val title: String, val subtitle: String, val available: Boolean, val selected: Boolean, val iconText: String? = null, @DrawableRes val icon: Int? = null)
-data class HomeUiState(val gradeLabel: String, val greeting: String, val programSummary: String, val ctaLabel: String, val subjects: List<HomeSubjectUi>, val passedCount: Int, val totalCount: Int, val percent: Int, val progressMessage: String, val nextTopicTitle: String? = null)
+import com.galyaminsky.zachetenot.data.LessonScope
+import com.galyaminsky.zachetenot.domain.model.Direction
+import com.galyaminsky.zachetenot.domain.progress.LastResult
+import com.galyaminsky.zachetenot.ui.FitStudyArtwork
+import com.galyaminsky.zachetenot.ui.components.LastLessonTile
+import com.galyaminsky.zachetenot.ui.components.TopicCard
+import com.galyaminsky.zachetenot.ui.directionLabel
+import com.galyaminsky.zachetenot.ui.screens.HomeTemplate
+import com.galyaminsky.zachetenot.ui.screens.status.ContentStatusPanel
+import com.galyaminsky.zachetenot.ui.theme.*
 
 @Composable
-fun HomeScreen(state: HomeUiState, onSettingsClick: () -> Unit, onProgramClick: () -> Unit, onSubjectClick: (String) -> Unit, onProgressClick: () -> Unit, modifier: Modifier = Modifier, onChangeGradeClick: () -> Unit = {}, onSubjectsClick: () -> Unit = onProgramClick, onNextTopicClick: () -> Unit = onProgramClick) {
-    Column(modifier = modifier.fillMaxSize().background(color = Background)) {
-        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Dimens.ScreenHorizontalPadding), verticalArrangement = Arrangement.spacedBy(Dimens.Space15)) {
-            Spacer(modifier = Modifier.height(Dimens.Space8))
-            VariantHeader(label = stringResource(R.string.screen_home_label), onLabelClick = onSettingsClick, actionLabel = stringResource(R.string.nav_settings))
-            Text(text = stringResource(R.string.variant_home_title), style = MaterialTheme.typography.headlineLarge, color = TextPrimary)
-            Text(text = stringResource(R.string.variant_home_subtitle), style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
-            Row(modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.HomeHeroHeight).background(color = Selected, shape = HeroShape22).clickable(onClick = onNextTopicClick).padding(Dimens.Space16), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
-                    Text(text = state.gradeLabel, style = MaterialTheme.typography.labelSmall, color = Primary)
-                    Text(text = state.nextTopicTitle ?: stringResource(R.string.variant_home_hero), style = MaterialTheme.typography.headlineMedium, color = TextPrimary)
-                    Text(text = stringResource(R.string.variant_home_hero_note), style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
-                }
-                Image(painter = painterResource(R.drawable.figma_rocket), contentDescription = null, modifier = Modifier.size(width = Dimens.HeroIllustrationWidth, height = Dimens.HeroIllustrationHeight))
+internal fun HomeScreen(
+    gradeLabel: String,
+    status: ContentStatus,
+    lastResult: LastResult?,
+    lastLesson: LessonScope?,
+    onDirection: (Direction) -> Unit,
+    onReload: () -> Unit,
+    onSettings: () -> Unit,
+    onChangeGrade: () -> Unit,
+    modifier: Modifier = Modifier,
+    canStart: Boolean = true,
+    onRepeat: (() -> Unit)? = null,
+) {
+    val hasHistory = lastResult != null && status == ContentStatus.READY
+    val density = LocalDensity.current
+    var heroHeight by remember { mutableIntStateOf(0) }
+    var headingHeight by remember { mutableIntStateOf(0) }
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val narrow = maxWidth <= 320.dp || density.fontScale >= 1.3f
+        val columns = if (narrow) 1 else 2
+        val groups = Direction.entries.chunked(columns)
+        val gutter = Dimens.Space8
+        val minimum = if (narrow) 64.dp else if (hasHistory) 100.dp else 112.dp
+        val freeToDistribute = maxHeight - Dimens.BrandDecorMax - Dimens.Space12 * 3 - Dimens.Space16 -
+            with(density) { (heroHeight + headingHeight).toDp() } - gutter * (groups.size - 1)
+        val rowMinHeight = if (hasHistory || narrow || heroHeight == 0 || headingHeight == 0) minimum
+            else maxOf(minimum, (kotlin.math.floor((freeToDistribute / groups.size).value / 4f) * 4f).dp)
+        HomeTemplate(title = stringResource(R.string.variant_home_title),
+            supportingText = stringResource(R.string.variant_home_subtitle), gradeLabel = gradeLabel,
+            onChangeGrade = onChangeGrade.takeIf { canStart }, hasHistory = hasHistory,
+            heroModifier = Modifier.onSizeChanged { heroHeight = it.height },
+            decoration = if (status != ContentStatus.READY && status != ContentStatus.LOADING) {
+                { FitStudyArtwork(resource = R.drawable.raccoon_failure, width = 120.dp, aspect = 120f / 110f) }
+            } else null) {
+            Column(verticalArrangement = Arrangement.spacedBy(if (narrow) Dimens.Space8 else Dimens.Space12)) {
+                Text(text = stringResource(R.string.learning_directions), style = EnotTypography.SectionTitle,
+                    color = TextPrimary,
+                    modifier = Modifier.onSizeChanged { headingHeight = it.height }.semantics { heading() })
+                if (status == ContentStatus.READY) {
+                    Column(verticalArrangement = Arrangement.spacedBy(gutter)) {
+                        groups.forEach { directions ->
+                            Row(modifier = Modifier.fillMaxWidth().heightIn(min = rowMinHeight).height(IntrinsicSize.Min),
+                                horizontalArrangement = Arrangement.spacedBy(gutter)) {
+                                directions.forEach { direction ->
+                                    val appearance = direction.presentation()
+                                    val summary = when (direction) {
+                                        Direction.SOUNDS_AND_LETTERS -> R.string.learning_direction_sounds_note
+                                        Direction.WORD -> R.string.learning_direction_word_note
+                                        Direction.SPELLING -> R.string.learning_direction_spelling_note
+                                        Direction.PARTS_OF_SPEECH -> R.string.learning_direction_parts_note
+                                        Direction.SENTENCE -> R.string.learning_direction_sentence_note
+                                        Direction.TEXT -> R.string.learning_direction_text_note
+                                    }
+                                    TopicCard(title = directionLabel(direction), description = stringResource(summary),
+                                        onClick = { onDirection(direction) }, leadingIcon = appearance.icon,
+                                        modifier = Modifier.weight(1f).fillMaxHeight(), surfaceColor = appearance.surface,
+                                        accentColor = appearance.ink, enabled = canStart, tile = !narrow,
+                                        compact = hasHistory || narrow, homeDirection = true)
+                                }
+                            }
+                        }
+                    }
+                } else ContentStatusPanel(status = status, onRetry = onReload, onSettings = onSettings)
             }
-            Row(modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.HomeActionHeight).background(color = Primary, shape = CardShape20).clickable(onClick = onProgramClick).padding(Dimens.Space15), horizontalArrangement = Arrangement.spacedBy(Dimens.Space12), verticalAlignment = Alignment.CenterVertically) {
-                Text(text = stringResource(R.string.variant_sparkle), style = CardSymbol, color = Surface)
-                Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space4)) {
-                    Text(text = stringResource(R.string.home_choose_subject), style = MaterialTheme.typography.titleLarge, color = Surface)
-                    Text(text = state.subjects.firstOrNull { it.selected }?.title ?: stringResource(R.string.variant_home_subject_note), style = MaterialTheme.typography.bodyLarge, color = Surface)
-                }
+            if (lastResult != null && hasHistory) {
+                LastLessonTile(result = lastResult, scope = lastLesson, onRepeat = onRepeat, repeatEnabled = canStart)
             }
-            Row(modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.HomeFactHeight).background(color = InfoContainer, shape = CardShape20).padding(Dimens.Space16), horizontalArrangement = Arrangement.spacedBy(Dimens.Space8), verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
-                    Text(text = stringResource(R.string.variant_fact_label), style = MaterialTheme.typography.labelSmall, color = Primary)
-                    Text(text = stringResource(R.string.variant_fact_title), style = MaterialTheme.typography.titleLarge, color = TextPrimary)
-                    Text(text = stringResource(R.string.variant_fact_note), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                }
-                Text(text = stringResource(R.string.variant_sparkle), style = FactSymbol, color = Primary)
-            }
-            Column(modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.HomeProgressHeight).background(color = Surface, shape = CardShape20).clickable(onClick = onProgressClick).padding(Dimens.Space16), verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
-                Text(text = stringResource(R.string.variant_home_success), style = MaterialTheme.typography.titleLarge, color = TextPrimary)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(text = stringResource(R.string.figma_progress_count, state.passedCount, state.totalCount), style = ProgressCounter, color = Primary)
-                    Text(text = stringResource(R.string.percent_format, state.percent), style = ProgressPercent, color = TextSecondary)
-                }
-                StepProgressBar(progress = state.percent / 100f, trackColor = Disabled, fillColor = Primary)
-            }
-            Spacer(modifier = Modifier.height(Dimens.Space8))
         }
-        AppNavigationBar(items = listOf(NavItem(stringResource(R.string.home_nav_home), R.drawable.ic_nav_home), NavItem(stringResource(R.string.home_nav_subjects), R.drawable.ic_nav_grid), NavItem(stringResource(R.string.nav_progress), R.drawable.ic_nav_progress)), selectedIndex = 0, onSelect = { index -> when (index) { 1 -> onSubjectsClick(); 2 -> onProgressClick() } })
     }
 }
-
-

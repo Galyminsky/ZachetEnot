@@ -23,4 +23,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "ZachetEnot"
-include(":app")
+include(":app", ":learning-core")

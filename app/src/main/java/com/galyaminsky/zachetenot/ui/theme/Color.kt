@@ -2,41 +2,32 @@ package com.galyaminsky.zachetenot.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Источник: роль в Figma — Основной.
-val Primary = Color(0xFF5752D9)
-// Источник: роль в Figma — Акцентный.
-val Accent = Color(0xFFFFB66C)
-// Источник: роль в Figma — Поверхность.
+// ENOT Foundations 1.1, ZadachEnot Color.kt.
+val Primary = Color(0xFF0755B8)
+val Secondary = Color(0xFFF58A00)
+val Accent = Color(0xFFFFB900)
+val Background = Color(0xFFF7F9FC)
 val Surface = Color(0xFFFFFFFF)
-// Источник: роль в Figma — Фон.
-val Background = Color(0xFFF8F9FD)
-// Источник: роль в Figma — Выбранное.
-val Selected = Color(0xFFEEEDFF)
-// Источник: роль в Figma — Границы.
-val Border = Color(0xFFE5E7F0)
-// Источник: роль в Figma — Успех.
-val Success = Color(0xFF27846B)
-// Источник: роль в Figma — Недоступное.
-val Disabled = Color(0xFFECEEF4)
-// Источник: роль в Figma — Основной текст.
-val TextPrimary = Color(0xFF22243D)
-// Источник: роль в Figma — Вторичный текст.
-val TextSecondary = Color(0xFF74788F)
-// Источник: UI Kit — текст недоступного.
-val TextDisabled = Color(0xFF989DAF)
-// Источник: UI Kit — фон успеха.
-val SuccessContainer = Color(0xFFE5F4ED)
-// Источник: UI Kit — подложка статуса «Доступна».
-val SelectedStrong = Color(0xFFE1DEFF)
-// Источник: UI Kit — дорожка выключенного переключателя.
-val SwitchTrackOff = Color(0xFFD9DDE8)
-// Макет: приглушённый текст на фоне Primary.
-val OnPrimaryMuted = Color(0xFFDEDCFF)
-val InfoContainer = Color(0xFFEAF3FF)
-val AttentionContainer = Color(0xFFFFF0DF)
-val PositiveInfoContainer = Color(0xFFE7F7EE)
-val DangerContainer = Color(0xFFFFF0EE)
-val DangerAction = Color(0xFFBA5456)
-val GradeOne = Color(0xFFD48445)
-val GradeTwo = Color(0xFF4A85C9)
-val PrimarySoftBorder = Color(0x3D5752D9)
+val Selected = Color(0xFFE8F2FF)
+val Warm = Color(0xFFFFF2DC)
+val TextPrimary = Color(0xFF292522)
+val TextSecondary = Color(0xFF716C68)
+val Border = Color(0xFFE6EAF0)
+val Error = Color(0xFFC9323A)
+val Disabled = Color(0xFFF0F2F5)
+val SuccessContainer = Color(0xFFDFF6EC)
+val ErrorContainer = Color(0xFFFCE9EA)
+val Scrim = Color.Black.copy(alpha = 0.36f)
+
+// Semantic accents used by the canonical feedback and cards.
+val Success = Color(0xFF237A60)
+val SuccessInk = Color(0xFF176340)
+val SoundsSurface = Color(0xFFEEE8FF)
+val SoundsInk = Color(0xFF6851D8)
+val SpellingSurface = Color(0xFFFFF2DB)
+val WarmInk = Color(0xFF805500)
+val PartsOfSpeechSurface = Color(0xFFDFF6EB)
+val SentenceSurface = Color(0xFFFFE9E9)
+val ProgressTrack = Color(0xFFD8E2F0)
+val RaisedShadow = Color(red = 0.10f, green = 0.23f, blue = 0.39f, alpha = 0.12f)
+val ContactShadow = Color(red = 0.23f, green = 0.40f, blue = 0.63f, alpha = 0.035f)

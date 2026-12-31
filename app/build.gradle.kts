@@ -1,11 +1,13 @@
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.google.services)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
 
 android {
     namespace = "com.galyaminsky.zachetenot"
+    testBuildType = providers.gradleProperty("instrumentationBuildType").getOrElse("debug")
     compileSdk {
         version = release(37)
     }
@@ -21,6 +23,10 @@ android {
     }
 
     buildTypes {
+        create("technical") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".technical"
+        }
         release {
             optimization {
                 enable = true
@@ -34,10 +40,22 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
+    }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
     }
 }
 
+// The project JSON registers the Release package only. Debug and Technical have no Firebase SDK.
+tasks.withType<com.google.gms.googleservices.GoogleServicesTask>().configureEach {
+    enabled = name == "processReleaseGoogleServices"
+}
+
 dependencies {
+    releaseImplementation(platform(libs.firebase.bom))
+    releaseImplementation(libs.firebase.analytics)
+    implementation(project(":learning-core"))
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.coroutines.core)
@@ -46,9 +64,10 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
-    implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(platform(libs.androidx.compose.bom))
@@ -57,4 +76,6 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.tooling.preview)
+    add("technicalImplementation", libs.androidx.compose.ui.tooling.preview)
 }

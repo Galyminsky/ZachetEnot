@@ -8,14 +8,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.sp
+import com.galyaminsky.zachetenot.ui.theme.EnotTypography
 import com.galyaminsky.zachetenot.ui.theme.TextPrimary
 import com.galyaminsky.zachetenot.ui.theme.TextSecondary
 
 @Composable
-fun SectionHeader(title: String, trailing: String? = null, modifier: Modifier = Modifier) {
+fun SectionHeader(title: String, modifier: Modifier = Modifier, trailing: String? = null) {
     Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(text = title, style = MaterialTheme.typography.titleLarge.copy(lineHeight = 24.sp, letterSpacing = (-0.4).sp), color = TextPrimary)
+        Text(text = title, style = EnotTypography.SectionTitle, color = TextPrimary)
         if (trailing != null) Text(text = trailing, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
     }
 }

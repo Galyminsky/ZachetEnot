@@ -1,113 +1,79 @@
 package com.galyaminsky.zachetenot.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontSynthesis
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.galyaminsky.zachetenot.R
 
-val InterFamily = FontFamily(
-    Font(R.font.inter_regular, FontWeight.Normal),
-    Font(R.font.inter_medium, FontWeight.Medium),
-    Font(R.font.inter_semibold, FontWeight.SemiBold),
-    Font(R.font.inter_bold, FontWeight.Bold)
+private val Nunito = FontFamily(
+    Font(R.font.nunito_regular, FontWeight.Normal),
+    Font(R.font.nunito_semibold, FontWeight.SemiBold),
+    Font(R.font.nunito_bold, FontWeight.Bold),
+    Font(R.font.nunito_extra_bold, FontWeight.ExtraBold),
 )
 
-val ClassHeadline = TextStyle(fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, lineHeight = 37.sp)
-val ClassSubtitle = TextStyle(fontFamily = InterFamily, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 18.sp)
-val ClassNumber = TextStyle(fontFamily = InterFamily, fontWeight = FontWeight.Bold, fontSize = 33.sp, lineHeight = 41.sp)
-val ClassHintText = TextStyle(fontFamily = InterFamily, fontWeight = FontWeight.Normal, fontSize = 13.sp, lineHeight = 16.sp)
-val ProgressCounter = TextStyle(fontFamily = InterFamily, fontWeight = FontWeight.Bold, fontSize = 19.sp, lineHeight = 24.sp)
-val ProgressPercent = TextStyle(fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 20.sp)
-val FutureSubjectTitle = TextStyle(fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, lineHeight = 24.sp)
-val PrepStatValue = TextStyle(fontFamily = InterFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 30.sp)
-val TopicTileTitle = TextStyle(fontFamily = InterFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 20.sp)
-val HintSymbol = TextStyle(fontFamily = InterFamily, fontWeight = FontWeight.Bold, fontSize = 19.sp, lineHeight = 24.sp)
-val CardSymbol = TextStyle(fontFamily = InterFamily, fontWeight = FontWeight.Bold, fontSize = 25.sp, lineHeight = 31.sp)
-val FactSymbol = TextStyle(fontFamily = InterFamily, fontWeight = FontWeight.Bold, fontSize = 31.sp, lineHeight = 40.sp)
-val DialogTitle = TextStyle(fontFamily = InterFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 30.sp)
-val DialogMessage = TextStyle(fontFamily = InterFamily, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp)
-
-private val DefaultTypography = Typography()
-
-private fun TextStyle.withInter() = copy(fontFamily = InterFamily)
+// Figma AUTO line height remains unspecified, as in ZadachEnot.
+object EnotTypography {
+    val Body = TextStyle(
+        fontFamily = Nunito,
+        fontWeight = FontWeight.SemiBold,
+        fontSynthesis = FontSynthesis.None,
+        fontSize = 16.sp,
+        letterSpacing = 0.sp,
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+    )
+    val Display = Body.copy(fontSize = 35.sp, fontWeight = FontWeight.ExtraBold)
+    val Headline = Display.copy(fontSize = 29.sp)
+    val ResultLabel = Display.copy(fontSize = 19.sp, lineHeight = 26.sp)
+    val ResultTitle = Display.copy(fontSize = 30.sp, lineHeight = 34.sp)
+    val Title = Display.copy(fontSize = 21.sp)
+    val BodySmall = Body.copy(fontSize = 14.sp, fontWeight = FontWeight.Normal)
+    val Label = Body.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    val BrandTitle = Display.copy(fontSize = 26.sp)
+    val BrandSubtitle = Body.copy(fontSize = 12.sp)
+    val WelcomeTitle = Display.copy(fontSize = 36.sp, lineHeight = 40.32.sp)
+    val ScreenTitle = Display.copy(fontSize = 32.sp, lineHeight = 35.84.sp)
+    val DialogTitle = Display.copy(fontSize = 26.sp)
+    val SectionTitle = Display.copy(fontSize = 24.sp)
+    val DirectionTitle = Display.copy(fontSize = 23.sp)
+    val AboutBrandTitle = Display.copy(fontSize = 22.sp)
+    val ActionLabel = Display.copy(fontSize = 20.sp)
+    val BackArrow = BodySmall.copy(fontSize = 26.sp)
+    val Navigation = Display.copy(fontSize = 17.sp)
+    val CaptionEmphasis = Display.copy(fontSize = 14.sp)
+    val CompactAction = Display.copy(fontSize = 16.sp)
+    val BodyLarge = Body.copy(fontSize = 18.sp)
+    val BodyStrong = BodyLarge.copy(fontWeight = FontWeight.Bold)
+    val TaskBody = BodyLarge.copy(lineHeight = 23.76.sp)
+    val ReviewBody = BodyLarge.copy(lineHeight = 22.5.sp)
+    val ReviewTitle = Title.copy(lineHeight = 26.25.sp)
+    val Instruction = Body.copy(fontSize = 17.sp)
+    val Description = Body.copy(fontSize = 15.sp)
+    val Supporting = Description.copy(fontWeight = FontWeight.Bold)
+    val Link = Body.copy(fontWeight = FontWeight.Bold)
+    val TabActive = BrandSubtitle
+    val TabInactive = BrandSubtitle.copy(fontWeight = FontWeight.Normal)
+}
 
 val AppTypography = Typography(
-    displayLarge = TextStyle(
-        fontFamily = InterFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 46.sp,
-        lineHeight = 48.sp,
-        letterSpacing = (-2).sp
-    ),
-    displayMedium = DefaultTypography.displayMedium.withInter(),
-    displaySmall = DefaultTypography.displaySmall.withInter(),
-    headlineLarge = TextStyle(
-        fontFamily = InterFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 26.sp,
-        lineHeight = 33.sp,
-        letterSpacing = 0.sp
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = InterFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 23.sp,
-        lineHeight = 29.sp,
-        letterSpacing = 0.sp
-    ),
-    headlineSmall = DefaultTypography.headlineSmall.withInter(),
-    titleLarge = TextStyle(
-        fontFamily = InterFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 17.sp,
-        lineHeight = 21.sp,
-        letterSpacing = 0.sp
-    ),
-    titleMedium = DefaultTypography.titleMedium.withInter(),
-    titleSmall = TextStyle(
-        fontFamily = InterFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        lineHeight = 17.sp,
-        letterSpacing = 0.sp
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = InterFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 0.sp
-    ),
-    bodyMedium = DefaultTypography.bodyMedium.withInter(),
-    bodySmall = TextStyle(
-        fontFamily = InterFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 15.sp,
-        letterSpacing = 0.sp
-    ),
-    labelLarge = TextStyle(
-        fontFamily = InterFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.sp
-    ),
-    labelMedium = TextStyle(
-        fontFamily = InterFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 0.sp
-    ),
-    labelSmall = TextStyle(
-        fontFamily = InterFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 11.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 0.sp
-    )
+    displayLarge = EnotTypography.Display,
+    displayMedium = EnotTypography.Display,
+    displaySmall = EnotTypography.Display,
+    headlineLarge = EnotTypography.WelcomeTitle,
+    headlineMedium = EnotTypography.ScreenTitle,
+    headlineSmall = EnotTypography.DialogTitle,
+    titleLarge = EnotTypography.Title,
+    titleMedium = EnotTypography.ActionLabel,
+    titleSmall = EnotTypography.Instruction,
+    bodyLarge = EnotTypography.BodyLarge,
+    bodyMedium = EnotTypography.Body,
+    bodySmall = EnotTypography.BodySmall,
+    labelLarge = EnotTypography.ActionLabel,
+    labelMedium = EnotTypography.Link,
+    labelSmall = EnotTypography.Label,
 )
