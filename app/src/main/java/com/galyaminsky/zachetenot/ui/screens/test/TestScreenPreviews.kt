@@ -54,7 +54,7 @@ private fun previewQuestion(task: QuestionTask, text: String, id: String, stimul
 private fun QuestionPreview(
     index: Int, draft: Answer? = null, confirmed: Boolean = false, selectedLeft: String? = null,
     last: Boolean = false, saving: Boolean = false, material: String? = null,
-    keyboardInset: Dp = 0.dp,
+    keyboardInset: Dp = 0.dp, retrying: Boolean = false,
 ) {
     val example = exampleQuestions[index]
     val question = if (material == null) example else example.copy(stimulus = material)
@@ -64,7 +64,7 @@ private fun QuestionPreview(
             state = QuestionUi(question, if (last) 10 else index + 1, 10,
                 draft = draft, selectedLeftId = selectedLeft, confirmation = confirmation),
             contextLine = "3 класс", sessionLabel = "Изменение слов по числам", onExit = {}, onAction = {},
-            saving = saving, compact = true, modifier = Modifier.padding(bottom = keyboardInset),
+            saving = saving, retrying = retrying, modifier = Modifier.padding(bottom = keyboardInset),
         )
     }
 }
@@ -73,16 +73,16 @@ private fun QuestionPreview(
 @Preview(name = "Ввод · имитация IME и крупный текст", widthDp = 320, heightDp = 640, fontScale = 1.5f)
 @Composable
 private fun KeyboardPreview() = QuestionPreview(1, Answer.TextInput(listOf(FieldAnswer("a", "лес"))),
-    keyboardInset = 344.dp)
+    keyboardInset = 196.dp)
 
-@Preview(name = "Выбор · звёзды 72 dp над кнопкой", widthDp = 412, heightDp = 960)
+@Preview(name = "Короткая тренировка · 320 × 640", widthDp = 320, heightDp = 640)
 @Preview(name = "Выбор · до проверки", widthDp = 394, heightDp = 854, showSystemUi = true)
 @Preview(name = "Выбор · незаполнен", widthDp = 390, heightDp = 780)
 @EnotScreenPreviews
 @Composable
 private fun ChoicePreview() = QuestionPreview(0)
 
-@Preview(name = "Длинный материал · тот же размер звёзд", widthDp = 412, heightDp = 960)
+@Preview(name = "Длинный материал · 393 × 873", widthDp = 393, heightDp = 873)
 @Preview(name = "Длинный материал · компактный экран", widthDp = 320, heightDp = 568, fontScale = 1.5f)
 @Composable
 private fun LongMaterialPreview() = QuestionPreview(0,
@@ -101,7 +101,7 @@ private fun WrongChoicePreview() = QuestionPreview(0, wrongAnswers[0], confirmed
 @Preview(name = "Тренировка · ответ и объяснение", widthDp = 480, heightDp = 1024)
 @Preview(name = "Тренировка · ограниченная высота", widthDp = 390, heightDp = 710)
 @Preview(name = "Тренировка · после проверки", widthDp = 394, heightDp = 854)
-@Preview(name = "Тренировка · прокрутка без звёзд", widthDp = 320, heightDp = 480, fontScale = 1.5f)
+@Preview(name = "Тренировка · длинный ответ без декора", widthDp = 320, heightDp = 480, fontScale = 1.5f)
 @Preview(name = "Выбор · верный ответ", widthDp = 390, heightDp = 780)
 @Composable
 private fun ChoiceCorrectPreview() = QuestionPreview(0, Answer.SingleChoice("a"), confirmed = true)
@@ -116,7 +116,8 @@ private fun SavingPreview() = QuestionPreview(0, Answer.SingleChoice("b"), savin
 @Composable
 private fun TextPreview() = QuestionPreview(1, Answer.TextInput(listOf(FieldAnswer("a", "лес"))))
 
-@Preview(name = "Тренировка · таблица и крупный шрифт", widthDp = 320, heightDp = 800, fontScale = 1.4f)
+@Preview(name = "Таблица · 393 × 873", widthDp = 393, heightDp = 873)
+@Preview(name = "Таблица · 320 × 640 · 130%", widthDp = 320, heightDp = 640, fontScale = 1.3f)
 @Composable
 private fun TablePreview() = QuestionPreview(0, material = "Слово | Число\nЛес | Единственное\nЛеса | Множественное")
 
@@ -131,7 +132,8 @@ private fun GlossaryPreview() = QuestionPreview(0,
 private fun TextFeedbackPreview() = QuestionPreview(1, wrongAnswers[1], confirmed = true)
 
 @Preview(name = "Пары · редактирование · крупный текст", widthDp = 320, heightDp = 740, fontScale = 1.4f)
-@Preview(name = "Пары · редактирование", widthDp = 390, heightDp = 840)
+@Preview(name = "Выбор пары · 393 × 873", widthDp = 393, heightDp = 873)
+@Preview(name = "Выбор пары · 320 × 640 · 130%", widthDp = 320, heightDp = 640, fontScale = 1.3f)
 @EnotScreenPreviews
 @Composable
 private fun MatchingPreview() = QuestionPreview(2,
@@ -164,7 +166,7 @@ private fun StorageErrorPreview() {
     }
 }
 
-@Preview(name = "Тренировка · подтверждение выхода · адаптивный", widthDp = 640, heightDp = 320, fontScale = 1.5f)
+@Preview(name = "Выход · 320 × 640 · 130%", widthDp = 320, heightDp = 640, fontScale = 1.3f)
 @Preview(name = "Тренировка · подтверждение выхода", widthDp = 390, heightDp = 780)
 @Composable
 private fun ExitPreview() {
@@ -201,7 +203,7 @@ private fun AllCorrectPreview() = ResultPreview(10)
 
 @Preview(name = "Результат · часть верно · крупный текст", widthDp = 320, heightDp = 740, fontScale = 1.4f)
 @Preview(name = "Результат · часть верно · адаптивный", widthDp = 320, heightDp = 640, fontScale = 1.5f)
-@Preview(name = "Результат · часть верно", widthDp = 390, heightDp = 840)
+@Preview(name = "Результат · 412 × 915", widthDp = 412, heightDp = 915)
 @EnotScreenPreviews
 @Composable
 private fun PartialResultPreview() = ResultPreview(7)
@@ -221,3 +223,41 @@ private fun ReviewPreview() {
         ReviewScreen(contextLine = "3 класс", summary = exampleResult(6), onBack = {}, onRetry = {})
     }
 }
+
+@Preview(name = "Порядок · ключ и объяснение · 412 × 915", widthDp = 412, heightDp = 915)
+@Composable
+private fun SequenceCheckedPreview() = QuestionPreview(3, wrongAnswers[3], confirmed = true)
+
+@Preview(name = "Длинный ответ · планшет", widthDp = 600, heightDp = 960)
+@Preview(name = "Длинное задание · 360 × 800 · 130%", widthDp = 360, heightDp = 800, fontScale = 1.3f)
+@Composable
+private fun LongCheckedPreview() = QuestionPreview(0, wrongAnswers[0], confirmed = true,
+    material = "Прочитай условие. ".repeat(10) + "Сравни формы слова и выбери ответ.")
+
+@Preview(name = "Ответ · повтор сохранения", widthDp = 402, heightDp = 874)
+@Composable
+private fun RetryingPreview() = QuestionPreview(0, wrongAnswers[0], saving = true, retrying = true)
+
+@Preview(name = "Итог · сохранение", widthDp = 402, heightDp = 874)
+@Composable
+private fun SavingResultPreview() = QuestionPreview(3, wrongAnswers[3], confirmed = true, last = true, saving = true)
+
+@Preview(name = "Итог · ошибка записи", widthDp = 402, heightDp = 874)
+@Composable
+private fun ResultStorageErrorPreview() {
+    val question = exampleQuestions[3]
+    val answer = wrongAnswers[3]
+    val confirmation = TestSession(listOf(question)).submitAnswer(answer)
+    ZachetEnotTheme {
+        LearningScreen(state = LearningState(route = Route.SESSION, grade = 3, direction = Direction.WORD,
+            current = QuestionUi(question, 10, 10, draft = answer, confirmation = confirmation),
+            storageBusy = false, storageError = true), onEvent = {})
+    }
+}
+
+
+@Preview(name = "Длинный составной ввод · область IME · 320 × 640", widthDp = 320, heightDp = 640)
+@Composable
+private fun LongKeyboardPreview() = QuestionPreview(1,
+    draft = Answer.TextInput(listOf(FieldAnswer("a", "лес"))), keyboardInset = 196.dp,
+    material = "Прочитай: вдали виднеется густой лес, а за рекой тянутся хвойные леса. Запиши обе формы слова.")

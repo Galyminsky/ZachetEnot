@@ -34,6 +34,8 @@ internal fun DialogPanel(
     modifier: Modifier = Modifier,
     maxWidth: Dp = Dimens.DialogMaxWidth,
     footer: (@Composable () -> Unit)? = null,
+    horizontalMargin: Dp = Dimens.Space16,
+    verticalGap: Dp = Dimens.Space12,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -44,13 +46,13 @@ internal fun DialogPanel(
                 setDimAmount(Scrim.alpha)
             }
         }
-        val surface = modifier.padding(Dimens.Space16).widthIn(max = maxWidth).fillMaxWidth()
+        val surface = modifier.padding(horizontal = horizontalMargin, vertical = Dimens.Space16).widthIn(max = maxWidth).fillMaxWidth()
             .enotSurface(color = Surface, border = BorderStroke(width = Dimens.BorderWidth, color = Border), shadows = EnotShadows.Dialog)
             .semantics { paneTitle = title }
         val shortWindow = LocalConfiguration.current.screenHeightDp.dp < Dimens.DialogMaxWidth * LocalDensity.current.fontScale
         if (footer == null || shortWindow) {
             Column(modifier = surface.verticalScroll(rememberScrollState()).padding(Dimens.Space24),
-                verticalArrangement = Arrangement.spacedBy(Dimens.Space12)) {
+                verticalArrangement = Arrangement.spacedBy(verticalGap)) {
                 content()
                 footer?.invoke()
             }
@@ -76,14 +78,17 @@ fun StateDialog(
     secondaryLabel: String? = null,
     onSecondary: (() -> Unit)? = null,
     destructive: Boolean = false,
+    showBadge: Boolean = true,
 ) {
-    DialogPanel(title = title, onDismiss = onDismiss, modifier = modifier) {
-        if (destructive) {
+    DialogPanel(title = title, onDismiss = onDismiss, modifier = modifier,
+        horizontalMargin = if (showBadge) Dimens.Space16 else Dimens.Space24,
+        verticalGap = if (showBadge) Dimens.Space12 else Dimens.Space16) {
+        if (destructive && showBadge) {
             Icon(painter = painterResource(R.drawable.ic_lucide_trash), contentDescription = null,
                 modifier = Modifier.align(Alignment.CenterHorizontally)
                     .enotSurface(color = ErrorContainer, radius = EnotRadius.Input)
                     .padding(Dimens.Space12).size(Dimens.Icon), tint = Error)
-        } else {
+        } else if (showBadge) {
             InfoChip(text = badge, modifier = Modifier.align(Alignment.CenterHorizontally))
         }
         Text(text = title, modifier = Modifier.fillMaxWidth().semantics { heading() },

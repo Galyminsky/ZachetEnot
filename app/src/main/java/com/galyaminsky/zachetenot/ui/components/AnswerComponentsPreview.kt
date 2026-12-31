@@ -37,7 +37,8 @@ private fun AnswerComponentsPreview() {
             GroupLabel("Последовательность: заполнен")
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SequenceItem("под", 1, false, {})
-                SequenceItem("вод", 2, false, {})
+                SequenceItem(text = "вод", position = 2, locked = false, onClick = {},
+                    dragging = true, onMoveUp = {}, onMoveDown = {}, compact = true)
                 SequenceItem("н", 3, false, {})
                 SequenceItem("ый", 4, false, {})
             }

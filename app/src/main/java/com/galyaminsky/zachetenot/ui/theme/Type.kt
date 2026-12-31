@@ -29,6 +29,8 @@ object EnotTypography {
     )
     val Display = Body.copy(fontSize = 35.sp, fontWeight = FontWeight.ExtraBold)
     val Headline = Display.copy(fontSize = 29.sp)
+    val ResultLabel = Display.copy(fontSize = 19.sp, lineHeight = 26.sp)
+    val ResultTitle = Display.copy(fontSize = 30.sp, lineHeight = 34.sp)
     val Title = Display.copy(fontSize = 21.sp)
     val BodySmall = Body.copy(fontSize = 14.sp, fontWeight = FontWeight.Normal)
     val Label = Body.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold)

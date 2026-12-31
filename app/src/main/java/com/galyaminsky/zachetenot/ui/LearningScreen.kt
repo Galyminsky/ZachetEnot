@@ -1,6 +1,7 @@
 package com.galyaminsky.zachetenot.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -23,12 +25,22 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.galyaminsky.zachetenot.ContentStatus
 import com.galyaminsky.zachetenot.LearningEvent
 import com.galyaminsky.zachetenot.LearningState
@@ -54,6 +66,17 @@ import com.galyaminsky.zachetenot.ui.theme.Dimens
 @Composable
 internal fun LearningScreen(state: LearningState, onEvent: (LearningEvent) -> Unit) {
     val back = { onEvent(LearningEvent.Back) }
+    val narrow = screenGutter() == Dimens.Space16
+    var choosingClass by rememberSaveable { mutableStateOf(false) }
+    var retryingAnswer by rememberSaveable(state.current?.question?.id) { mutableStateOf(false) }
+    var writingSound by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(state.storageBusy, state.storageError) {
+        if (!state.storageBusy && !state.storageError) {
+            choosingClass = false
+            retryingAnswer = false
+            writingSound = false
+        }
+    }
     val catalogState = rememberSaveableStateHolder()
     BackHandler(
         enabled = state.storageBusy || state.storageError || state.sessionExpired ||
@@ -73,6 +96,8 @@ internal fun LearningScreen(state: LearningState, onEvent: (LearningEvent) -> Un
                         NavItem(stringResource(R.string.nav_settings), R.drawable.ic_lucide_settings)
                     ),
                     selectedIndex = mainRoutes.indexOf(state.route),
+                    topGap = if (state.route == Route.HOME && state.contentStatus in
+                        listOf(ContentStatus.ERROR, ContentStatus.EMPTY, ContentStatus.UNAVAILABLE)) 0.dp else Dimens.Space4,
                     onSelect = { onEvent(LearningEvent.OpenTab(mainRoutes[it])) },
                     modifier = Modifier.navigationBarsPadding()
                         .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
@@ -83,11 +108,15 @@ internal fun LearningScreen(state: LearningState, onEvent: (LearningEvent) -> Un
         val modifier = Modifier.padding(insets).consumeWindowInsets(insets)
         key(state.route) {
             when (state.route) {
-                Route.CLASS -> if (state.storageBusy) {
+                Route.CLASS -> if (state.storageBusy && !choosingClass) {
                     StatusScreen(ContentStatus.LOADING, gradeLabel, onRetry = {}, modifier = modifier)
                 } else ClassSelectionScreen(
                     selectedGrade = state.grade,
-                    onGradeSelected = { onEvent(LearningEvent.SelectGrade(it)) },
+                    onGradeSelected = {
+                        choosingClass = true
+                        onEvent(LearningEvent.SelectGrade(it))
+                    },
+                    saving = state.storageBusy,
                     modifier = modifier,
                     onBack = back.takeIf { state.classReturnRoute != null },
                 )
@@ -126,14 +155,23 @@ internal fun LearningScreen(state: LearningState, onEvent: (LearningEvent) -> Un
                 Route.PROGRESS -> ProgressScreen(
                     gradeLabel = gradeLabel, progress = state.progress,
                     lastLesson = state.visibleLastLesson,
-                    loading = state.storageBusy, error = state.storageError, modifier = modifier
+                    loading = state.storageBusy, error = state.storageError, modifier = modifier,
+                    onHome = { onEvent(LearningEvent.OpenTab(Route.HOME)) },
+                    onRetry = { onEvent(LearningEvent.RetryStorage) },
+                    onRepeat = if (state.canRepeatLastLesson) ({ onEvent(LearningEvent.RepeatLastLesson) }) else null,
                 )
                 Route.SETTINGS -> SettingsScreen(
                     soundEnabled = state.soundEnabled,
-                    onSoundChanged = { onEvent(LearningEvent.SetSound(it)) },
+                    onSoundChanged = {
+                        writingSound = true
+                        onEvent(LearningEvent.SetSound(it))
+                    },
                     gradeLabel = gradeLabel,
                     onGradeClick = { onEvent(LearningEvent.ChangeGrade) },
-                    onReset = { onEvent(LearningEvent.RequestReset) },
+                    onReset = {
+                        writingSound = false
+                        onEvent(LearningEvent.RequestReset)
+                    },
                     modifier = modifier,
                     enabled = !state.storageBusy,
                     resetCompleted = state.resetCompleted,
@@ -150,7 +188,7 @@ internal fun LearningScreen(state: LearningState, onEvent: (LearningEvent) -> Un
                             modifier = modifier,
                             saving = state.storageBusy,
                             saveError = state.storageError,
-                            compact = true,
+                            retrying = retryingAnswer,
                         )
                     }
                 }
@@ -179,21 +217,24 @@ internal fun LearningScreen(state: LearningState, onEvent: (LearningEvent) -> Un
     }
     if (state.confirmExit) {
         StateDialog(
+            showBadge = false,
             badge = stringResource(R.string.state_confirm_badge),
             title = stringResource(R.string.learning_exit_title),
-            message = stringResource(R.string.learning_exit_message),
-            primaryLabel = stringResource(R.string.learning_continue),
+            message = stringResource(if (narrow) R.string.learning_exit_short_note else R.string.learning_exit_message),
+            primaryLabel = stringResource(if (narrow) R.string.continue_label else R.string.learning_continue),
             onPrimary = { onEvent(LearningEvent.KeepLearning) },
             onDismiss = { onEvent(LearningEvent.KeepLearning) },
-            secondaryLabel = stringResource(R.string.learning_leave),
+            secondaryLabel = stringResource(if (narrow) R.string.learning_exit_short else R.string.learning_leave_training),
             onSecondary = { onEvent(LearningEvent.LeaveSession) }
         )
     }
     if (state.confirmReset) {
         StateDialog(
+            showBadge = false,
             badge = stringResource(R.string.state_confirm_badge),
-            title = stringResource(R.string.progress_reset),
-            message = stringResource(R.string.progress_reset_message, gradeLabel),
+            title = state.grade?.let { stringResource(R.string.learning_reset_title, it) }
+                ?: stringResource(R.string.progress_reset),
+            message = stringResource(R.string.progress_reset_message),
             primaryLabel = stringResource(R.string.progress_reset_confirm),
             onPrimary = { onEvent(LearningEvent.ResetProgress) },
             destructive = true,
@@ -203,14 +244,35 @@ internal fun LearningScreen(state: LearningState, onEvent: (LearningEvent) -> Un
         )
     }
     if (state.storageError) {
-        val settings = state.route == Route.SETTINGS
+        val isTrainingSave = state.canLeaveAfterStorageError
+        val isSoundSave = state.route == Route.SETTINGS && writingSound
+        val isResultSave = isTrainingSave && state.current?.confirmation != null
+        val title = when {
+            isResultSave -> R.string.learning_result_save_error
+            isTrainingSave -> R.string.learning_answer_save_error
+            isSoundSave -> R.string.learning_sound_save_error
+            state.route == Route.PROGRESS -> R.string.learning_progress_load_error
+            state.route == Route.SETTINGS -> R.string.settings_storage_error
+            else -> R.string.progress_storage_error
+        }
+        val message = when {
+            isResultSave -> R.string.learning_result_save_note
+            isTrainingSave -> R.string.learning_answer_save_note
+            isSoundSave -> R.string.learning_sound_save_note
+            state.route == Route.PROGRESS -> R.string.learning_progress_load_note
+            else -> R.string.progress_storage_retry_note
+        }
         StateDialog(
-            badge = stringResource(if (settings) R.string.nav_settings else R.string.nav_progress),
-            title = stringResource(if (settings) R.string.settings_storage_error else R.string.progress_storage_error),
-            message = stringResource(if (state.canLeaveAfterStorageError) R.string.learning_save_error_exit_note
-                else R.string.progress_storage_retry_note),
-            primaryLabel = stringResource(if (settings || state.canLeaveAfterStorageError) R.string.learning_retry_save else R.string.learning_reload),
-            onPrimary = { onEvent(LearningEvent.RetryStorage) },
+            showBadge = false,
+            badge = "",
+            title = stringResource(title),
+            message = stringResource(message),
+            primaryLabel = stringResource(if (isTrainingSave || state.route == Route.SETTINGS) R.string.learning_retry_save
+                else R.string.learning_reload),
+            onPrimary = {
+                if (isTrainingSave && !isResultSave) retryingAnswer = true
+                onEvent(LearningEvent.RetryStorage)
+            },
             onDismiss = { onEvent(LearningEvent.DismissStorageError) },
             secondaryLabel = when {
                 state.canLeaveAfterStorageError -> stringResource(R.string.learning_leave_training)
@@ -226,10 +288,11 @@ internal fun LearningScreen(state: LearningState, onEvent: (LearningEvent) -> Un
     if (state.sessionExpired) {
         val dismiss = { onEvent(LearningEvent.DismissSessionExpired) }
         StateDialog(
+            showBadge = false,
             badge = stringResource(R.string.nav_progress),
             title = stringResource(R.string.learning_session_expired_title),
             message = stringResource(R.string.learning_session_expired_message),
-            primaryLabel = stringResource(if (state.route == Route.TOPICS) R.string.learning_topics else R.string.home_nav_home),
+            primaryLabel = stringResource(if (state.route == Route.TOPICS) R.string.learning_back_to_topics else R.string.learning_back_to_home),
             onPrimary = dismiss,
             onDismiss = dismiss,
         )
@@ -243,34 +306,61 @@ internal fun StudyPage(
     balance: Boolean = false,
     centerBody: Boolean = false,
     verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(Dimens.Space16),
+    header: (@Composable () -> Unit)? = null,
+    footer: (@Composable () -> Unit)? = null,
+    topPadding: Dp = Dimens.Space8,
+    bottomPadding: Dp = Dimens.Space24,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(
-        modifier = modifier.fillMaxSize().background(color = Background),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Column(
-            modifier = Modifier.widthIn(max = Dimens.ContentMaxWidth).fillMaxWidth()
-                .then(if (balance || centerBody) Modifier.fillMaxHeight() else Modifier)
-                .verticalScroll(rememberScrollState())
-                .padding(start = Dimens.ScreenHorizontalPadding, end = Dimens.ScreenHorizontalPadding,
-                    top = Dimens.Space8, bottom = Dimens.Space24),
-            verticalArrangement = when {
-                centerBody -> CenteredStudyBody
-                balance -> Arrangement.SpaceBetween
-                else -> verticalArrangement
-            },
-            content = content,
-        )
-        // The scrollable content takes priority. Decoration only receives the remaining viewport.
-        if (decoration != null) {
-            BoxWithConstraints(
-                modifier = Modifier.widthIn(max = Dimens.ContentMaxWidth).fillMaxSize()
-                    .padding(horizontal = Dimens.ScreenHorizontalPadding).padding(bottom = Dimens.Space24),
+    if (header == null && footer == null && decoration == null && !balance && !centerBody) {
+        Column(modifier = modifier.fillMaxSize().background(color = Background),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(modifier = Modifier.widthIn(max = Dimens.ContentMaxWidth).fillMaxWidth()
+                .verticalScroll(rememberScrollState()).padding(horizontal = Dimens.ScreenHorizontalPadding)
+                .padding(top = topPadding, bottom = bottomPadding),
+                verticalArrangement = verticalArrangement, content = content)
+        }
+        return
+    }
+    val gutter = screenGutter()
+    val columnWidth = Modifier.widthIn(max = Dimens.ContentMaxWidth + gutter * 2).fillMaxWidth()
+    Column(modifier = modifier.fillMaxSize().background(color = Background),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        if (header != null) Column(modifier = columnWidth.padding(horizontal = gutter)) { header() }
+        Column(modifier = Modifier.fillMaxWidth().weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                modifier = columnWidth
+                    .then(if (balance || centerBody) Modifier.fillMaxHeight() else Modifier)
+                    .verticalScroll(rememberScrollState()).padding(horizontal = gutter)
+                    .padding(top = topPadding, bottom = bottomPadding),
+                verticalArrangement = when {
+                    centerBody && header != null -> Arrangement.spacedBy(Dimens.Space16, Alignment.CenterVertically)
+                    centerBody -> CenteredStudyBody
+                    balance -> Arrangement.SpaceBetween
+                    else -> verticalArrangement
+                },
+                content = content,
+            )
+            if (decoration != null) BoxWithConstraints(
+                modifier = columnWidth.weight(1f).padding(horizontal = gutter),
                 contentAlignment = Alignment.Center,
                 content = decoration,
             )
         }
+        if (footer != null) Column(modifier = columnWidth.padding(horizontal = gutter)) { footer() }
+    }
+}
+
+@Composable
+internal fun screenGutter(): Dp =
+    if (LocalConfiguration.current.screenWidthDp <= 320) Dimens.Space16 else Dimens.ScreenHorizontalPadding
+
+@Composable
+internal fun BoxWithConstraintsScope.FitStudyArtwork(resource: Int, width: Dp, aspect: Float) {
+    val fittedWidth = minOf(width, maxWidth, maxHeight * aspect)
+    if (fittedWidth >= Dimens.MinTouchTarget) {
+        Image(painter = painterResource(resource), contentDescription = null,
+            modifier = Modifier.size(fittedWidth, fittedWidth / aspect), contentScale = ContentScale.Fit)
     }
 }
 

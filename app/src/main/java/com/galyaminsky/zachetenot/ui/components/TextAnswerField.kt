@@ -2,6 +2,13 @@ package com.galyaminsky.zachetenot.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -62,21 +69,29 @@ fun TextAnswerField(
     compact: Boolean = false,
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    val bringIntoView = remember { BringIntoViewRequester() }
+    val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
+    LaunchedEffect(isFocused, imeBottom) {
+        if (isFocused && imeBottom > 0) {
+            withFrameNanos { }
+            bringIntoView.bringIntoView()
+        }
+    }
     val emphasized = isFocused || value.isNotEmpty()
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
-        Text(text = label, style = EnotTypography.Link, color = TextPrimary)
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.Space4)) {
+        Text(text = label, style = EnotTypography.Label, color = TextSecondary)
         Row(
             modifier = Modifier.fillMaxWidth()
-                .heightIn(min = answerMinHeight(compact))
+                .heightIn(min = Dimens.ButtonHeight)
                 .enotSurface(
                     color = when (correct) {
                         true -> SuccessContainer
                         false -> ErrorContainer
-                        null -> if (locked || !enabled) Disabled else if (isFocused) Selected else Surface
+                        null -> if (locked || !enabled) Disabled else if (emphasized) Selected else Surface
                     },
                     radius = EnotRadius.Input,
                     border = BorderStroke(
-                        width = if (isFocused || correct != null) Dimens.BorderWidthSelected else Dimens.BorderWidthInput,
+                        width = if (isFocused || correct != null) Dimens.BorderWidthInput else Dimens.BorderWidth,
                         color = when (correct) {
                             true -> Success
                             false -> Error
@@ -93,7 +108,7 @@ fun TextAnswerField(
             BasicTextField(
                 value = value,
                 onValueChange = onValueChange,
-                modifier = Modifier.weight(1f).heightIn(min = Dimens.MinTouchTarget).then(inputModifier).onFocusChanged { isFocused = it.isFocused }
+                modifier = Modifier.weight(1f).heightIn(min = Dimens.MinTouchTarget).then(inputModifier).bringIntoViewRequester(bringIntoView).onFocusChanged { isFocused = it.isFocused }
                     .semantics { contentDescription = label },
                 enabled = enabled && !locked,
                 singleLine = !locked,

@@ -21,6 +21,7 @@ val Scrim = Color.Black.copy(alpha = 0.36f)
 
 // Semantic accents used by the canonical feedback and cards.
 val Success = Color(0xFF237A60)
+val SuccessInk = Color(0xFF176340)
 val SoundsSurface = Color(0xFFEEE8FF)
 val SoundsInk = Color(0xFF6851D8)
 val SpellingSurface = Color(0xFFFFF2DB)

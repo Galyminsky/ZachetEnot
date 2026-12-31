@@ -18,11 +18,15 @@ import com.galyaminsky.zachetenot.R
 import com.galyaminsky.zachetenot.ui.theme.*
 
 @Composable
-fun TaskCard(label: String, text: String, modifier: Modifier = Modifier, material: String = "") {
-    Column(modifier = modifier.fillMaxWidth().enotSurface(color = Surface, border = BorderStroke(width = Dimens.BorderWidthSelected, color = Accent), shadows = EnotShadows.Card).padding(horizontal = Dimens.Space16, vertical = Dimens.Space12),
-        verticalArrangement = Arrangement.spacedBy(Dimens.Space16)) {
+fun TaskCard(
+    label: String, text: String, modifier: Modifier = Modifier, material: String = "",
+    trainingMaterial: String? = null, compact: Boolean = false,
+) {
+    Column(modifier = modifier.fillMaxWidth().enotSurface(color = Surface, border = BorderStroke(width = Dimens.BorderWidthSelected, color = Accent), shadows = EnotShadows.Card).padding(horizontal = if (compact) Dimens.Space12 else Dimens.Space16, vertical = Dimens.Space12),
+        verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
         Text(text = label, style = EnotTypography.CompactAction, color = Primary)
         Text(text = text, style = EnotTypography.TaskBody, color = TextPrimary)
+        if (trainingMaterial != null) TrainingMaterial(material = trainingMaterial)
         if (material.isNotBlank()) {
             HorizontalDivider(color = Border)
             Text(text = material, style = EnotTypography.TaskBody, color = TextPrimary)
@@ -56,16 +60,16 @@ private fun TrainingMaterialPanel(material: String, glossaryHeading: String? = n
     val columns = rows.first().size
     val isTable = rows.size > 1 && columns > 1 && rows.all { it.size == columns }
     Column(
-        modifier = Modifier.fillMaxWidth().enotSurface(color = if (glossaryHeading == null) Selected else Warm, radius = EnotRadius.Input)
-            .padding(Dimens.Space12),
-        verticalArrangement = Arrangement.spacedBy(Dimens.Space8),
+        modifier = Modifier.fillMaxWidth().enotSurface(color = if (glossaryHeading == null) Selected else Warm, radius = EnotRadius.Input,
+            shadows = EnotShadows.Subtle)
+            .padding(horizontal = Dimens.Space16, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(Dimens.Space4),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(Dimens.Space8), verticalAlignment = Alignment.CenterVertically) {
-            if (glossaryHeading != null) {
-                Icon(painter = painterResource(R.drawable.ic_book_open), contentDescription = null,
-                    tint = WarmInk, modifier = Modifier.size(Dimens.Icon))
-            }
-            Text(text = glossaryHeading ?: stringResource(R.string.learning_material), style = EnotTypography.CompactAction,
+            Icon(painter = painterResource(if (glossaryHeading == null) R.drawable.ic_lucide_file_text
+                else R.drawable.ic_book_open), contentDescription = null,
+                tint = if (glossaryHeading == null) Primary else WarmInk, modifier = Modifier.size(Dimens.SmallIcon))
+            Text(text = glossaryHeading ?: stringResource(R.string.learning_material), style = EnotTypography.Label,
                 color = if (glossaryHeading == null) Primary else WarmInk, modifier = Modifier.semantics { heading() })
         }
         if (glossaryHeading != null) {

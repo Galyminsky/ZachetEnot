@@ -46,10 +46,10 @@ fun SettingsScreen(
     SettingsTemplate(modifier = modifier, soundEnabled = soundEnabled, onSoundChanged = onSoundChanged,
         enabled = enabled) {
         TopicCard(title = stringResource(R.string.learning_change_grade), description = gradeLabel,
-            leadingIcon = R.drawable.ic_lucide_graduation_cap, onClick = onGradeClick, compact = true, enabled = enabled)
+            leadingIcon = R.drawable.ic_lucide_graduation_cap, onClick = onGradeClick, compact = true, settingsRow = true, enabled = enabled)
         TopicCard(title = stringResource(R.string.progress_reset),
             description = stringResource(R.string.figma_settings_reset_note), onClick = onReset,
-            leadingIcon = R.drawable.ic_lucide_trash, compact = true, accentColor = Error, enabled = enabled)
+            leadingIcon = R.drawable.ic_lucide_trash, compact = true, settingsRow = true, accentColor = Error, enabled = enabled)
         if (resetCompleted) {
             Text(text = stringResource(R.string.progress_reset_done, gradeLabel), style = EnotTypography.Link,
                 color = Success, modifier = Modifier.fillMaxWidth()
@@ -61,7 +61,7 @@ fun SettingsScreen(
                 tap()
                 showAbout = true
             },
-            leadingIcon = R.drawable.ic_lucide_info, compact = true, enabled = enabled)
+            leadingIcon = R.drawable.ic_lucide_info, compact = true, settingsRow = true, enabled = enabled)
     }
     if (showAbout) {
         val context = LocalContext.current
@@ -82,7 +82,8 @@ fun SettingsScreen(
             }) {
             if (!version.isNullOrBlank()) {
                 Text(text = stringResource(R.string.learning_about_version, version),
-                    style = EnotTypography.BodySmall, color = TextSecondary)
+                    style = EnotTypography.BodySmall, color = TextSecondary, modifier = Modifier.fillMaxWidth(),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
     }

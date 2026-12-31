@@ -227,7 +227,9 @@ internal class LearningViewModel(
             LearningEvent.Reload -> if (current.route in mainRoutes && current.contentStatus != ContentStatus.LOADING) {
                 current.grade?.let { load(it, current.route, current.lastLesson) }
             }
-            LearningEvent.RepeatLastLesson -> if (current.route == Route.HOME && current.canRepeatLastLesson) {
+            LearningEvent.RepeatLastLesson -> if (
+                current.route in listOf(Route.HOME, Route.PROGRESS) && current.canRepeatLastLesson
+            ) {
                 current.visibleLastLesson?.let { startLesson(it.direction, it.topicId, Route.HOME) }
             }
             LearningEvent.Back -> back()

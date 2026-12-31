@@ -18,9 +18,9 @@ private fun SelectedClassPreview() {
     }
 }
 
-@Preview(name = "Первый запуск · компактный телефон", widthDp = 320, heightDp = 568, showSystemUi = true)
-@Preview(name = "Первый выбор класса", widthDp = 390, heightDp = 780)
-@Preview(name = "Первый выбор класса · планшет", widthDp = 720, heightDp = 920)
+@Preview(name = "Первый запуск · компактный телефон", widthDp = 320, heightDp = 640, showSystemUi = true)
+@Preview(name = "Первый выбор класса", widthDp = 402, heightDp = 874)
+@Preview(name = "Первый выбор класса · планшет", widthDp = 600, heightDp = 960)
 @EnotScreenPreviews
 @Composable
 private fun UnselectedClassPreview() {
@@ -34,7 +34,7 @@ private fun UnselectedClassPreview() {
 @Preview(name = "Старт · логотип и приветствие", widthDp = 480, heightDp = 1024)
 @Preview(name = "Старт · ограниченная высота", widthDp = 360, heightDp = 700)
 @Preview(name = "Старт · высокий телефон", widthDp = 394, heightDp = 854, showSystemUi = true)
-@Preview(name = "Новый запуск · класс сохранён", widthDp = 390, heightDp = 780)
+@Preview(name = "Новый запуск · класс сохранён", widthDp = 402, heightDp = 874)
 @EnotScreenPreviews
 @Composable
 private fun ReturningClassPreview() {

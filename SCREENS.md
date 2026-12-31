@@ -1,5 +1,156 @@
 # Экраны MVP (Figma «Шаг»)
 
+## З-129. Реализация утверждённых экранов в Compose
+
+[Утверждённые макеты](https://www.figma.com/design/BRMSwONxGEshJOAghaAqjz/MY-APP-%E2%80%94-UX-UI-Mobile-App?node-id=1444-22181) · [Адаптивные проверки](https://www.figma.com/design/BRMSwONxGEshJOAghaAqjz/MY-APP-%E2%80%94-UX-UI-Mobile-App?node-id=1444-33812) · [Правила реализации](https://www.figma.com/design/BRMSwONxGEshJOAghaAqjz/MY-APP-%E2%80%94-UX-UI-Mobile-App?node-id=1444-33813)
+
+| Экран | Что перенесено |
+| --- | --- |
+| Выбор класса | Верхняя панель, карточки с оригинальными иллюстрациями, сохранённый выбор и смена класса. «Продолжить» закреплена, фраза центрирована в свободной зоне. Сохранение происходит после подтверждения. |
+| Главная | Карточки с утверждёнными описаниями, равномерная высота при отсутствии истории, компактная компоновка с последним занятием. Загрузка, ошибка, пустой и недоступный банк. Грустный енот центрируется после статусной плашки. |
+| Выбор темы | Цветовое поле направления, оригинальная иллюстрация, список с порядковыми номерами и недоступное действие при недостатке заданий. |
+| Тренировка | Единый порядок условия, материала, инструкции, ответа и объяснения. Закреплённая кнопка, отдельная зона декора, загрузка в действии, ошибки записи ответа и итога. |
+| Результат и разбор | Три итоговых состояния, счёт и ошибки, действия в нижней области. Прокручиваемый разбор с номером ошибки, материалом, ответами и объяснением. |
+| Прогресс | Сводка со счётом по центру, статистика направлений, загрузка, пустое состояние, ошибка чтения, недоступный охват и последнее занятие. Повтор с Главной и Прогресса использует один маршрут. |
+| Настройки | Отдельная строка звука, смена класса, сброс и «О приложении». В коротком окне офлайн-плашка остаётся в прокручиваемом содержимом, в полном состоянии расстояние до навигации составляет 24 dp. |
+
+Нажатие на маркер последовательности открывает меню перемещения. Жест перетаскивания визуально поднимает строку, по окончании вызывает существующее действие `MoveSequenceItem` соседними шагами. Позиции и действия озвучиваются TalkBack, удаление доступно отдельно. Проверка поля, пары и позиции показывает конкретное расхождение и правильный вариант. Объяснение остаётся доступным перед следующим действием. Для составного ввода Next переносит фокус, Done завершает ввод, а сфокусированное поле прокручивается в видимую область.
+
+### Адаптивные контрольные фреймы
+
+Ниже приведена привязка всех 19 контрольных фреймов к экрану или состоянию Compose. Сверены размеры, расположение закреплённых областей и поведение прокрутки по исходникам и аннотациям. Превью области IME резервирует высоту. Фактическую работу IME проверяют на устройстве.
+
+| Figma | Размер | Контроль в Compose |
+| --- | --- | --- |
+| 1444:30788 | 320×640 | Выбор класса и закреплённое действие |
+| 1444:30863 | 320×640 | Главная в одну колонку с историей |
+| 1444:31028 | 320×640 | Длинный список тем |
+| 1444:31137 | 320×640 | Короткое задание и остаток для декора |
+| 1444:31208 | 320×640 | Длинный составной ввод с IME |
+| 1444:31364 | 393×873 | Длинное задание |
+| 1444:31449 | 393×873 | Выбор пары |
+| 1444:31568 | 412×915 | Порядок с обратной связью |
+| 1444:31672 | 412×915 | Результат и закреплённые действия |
+| 1444:31749 | 412×915 | Настройки и 24 dp до вкладок |
+| 1444:31920 | 600×960 | Главная с ограничением ширины 480 dp |
+| 1444:32065 | 600×960 | Выбор класса с ограничением ширины |
+| 1444:32140 | 600×960 | Длинное задание с обратной связью |
+| 1444:32243 | 393×873 | Учебная таблица |
+| 1444:32333 | 320×640, 130% | Таблица, переход в вертикальное представление |
+| 1444:32414 | 360×800, 130% | Длинное задание и прокрутка |
+| 1444:33121 | 320×640, 130% | Диалог выхода |
+| 1444:33202 | 320×640, 130% | Выбор пары |
+| 1444:33318 | 320×640 | Первое поле и IME Next |
+
+### Статическая проверка и границы приёмки
+
+Kotlin PSI разобрал все 57 файлов пользовательского исходного набора без синтаксических ошибок. Проверены именованные аргументы в вызовах `Text`, `Icon` и `Image`, ссылки на ресурсы, 32 XML-файла и отсутствие импорта `layout.weight`. Три PNG совпадают с локальными исходными изображениями. `git diff --check` для Android-исходников прошёл. Gradle, сборка, тесты, приложение и эмулятор не запускались.
+
+Визуальное совпадение с Figma, фактическое измерение отступов на устройстве, клавиатурный фокус, TalkBack, перетаскивание и сценарии записи остаются предметом приёмки на устройстве. Высота системных панелей и текстовые метрики зависят от Android и настроек доступности.
+
+### Файлы З-129
+
+Созданы девять ресурсов.
+
+- `app/src/main/res/drawable-nodpi/raccoon_failure.png`
+- `app/src/main/res/drawable-nodpi/decor_pencil.png`
+- `app/src/main/res/drawable-nodpi/decor_pen_pencil.png`
+- `app/src/main/res/drawable/ic_lucide_chevron_down.xml`
+- `app/src/main/res/drawable/ic_lucide_chevron_right.xml`
+- `app/src/main/res/drawable/ic_lucide_circle_alert.xml`
+- `app/src/main/res/drawable/ic_lucide_grip_vertical.xml`
+- `app/src/main/res/drawable/ic_lucide_plus.xml`
+- `app/src/main/res/drawable/ic_lucide_x.xml`
+
+Изменены существующие исходники и документы. Часть исходников уже находилась в рабочей копии вне индекса до начала З-129.
+
+- `PROJECT_LOG.md`
+- `SCREENS.md`
+- `app/src/main/java/com/galyaminsky/zachetenot/LearningViewModel.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/LearningScreen.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/components/AnswerComponentsPreview.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/components/AnswerFeedback.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/components/AppButton.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/components/AppNavigationBar.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/components/ChoiceOption.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/components/ClassCard.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/components/LastLessonTile.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/components/MatchingRow.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/components/MistakeCard.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/components/SelectionIndicator.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/components/SequenceItem.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/components/StateDialog.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/components/StepProgressBar.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/components/TaskCard.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/components/TextAnswerField.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/components/TopicCard.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/screens/AppTemplates.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/screens/FoundationsPreviews.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/screens/classselection/ClassSelectionPreviews.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/screens/classselection/ClassSelectionScreen.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/screens/home/HomeScreen.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/screens/progress/ProgressScreen.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/screens/result/ResultScreen.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/screens/result/ReviewScreen.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/screens/settings/SettingsScreen.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/screens/status/StatusScreen.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/screens/test/TestScreenPreviews.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/screens/test/TrainingAnswerFields.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/screens/test/TrainingScreen.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/screens/topicselection/TopicSelectionScreen.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/theme/Color.kt`
+- `app/src/main/java/com/galyaminsky/zachetenot/ui/theme/Type.kt`
+- `app/src/main/res/values/strings.xml`
+
+Файлы не удалялись.
+
+## З-128. Утверждённый комплект для Jetpack Compose
+
+[«ЗачётЕнот» в Figma](https://www.figma.com/design/BRMSwONxGEshJOAghaAqjz/MY-APP-%E2%80%94-UX-UI-Mobile-App?node-id=1444-22181) — единственный актуальный источник. Владелец утвердил визуальный дизайн после З-127. На странице 87 основных фреймов 402×874 и 19 адаптивных. Число 106 включает учебные форматы, проверку ответов, сохранение, ошибки, диалоги и адаптивные контрольные состояния. [Адаптивные макеты](https://www.figma.com/design/BRMSwONxGEshJOAghaAqjz/MY-APP-%E2%80%94-UX-UI-Mobile-App?node-id=1444-33812) · [Технические аннотации](https://www.figma.com/design/BRMSwONxGEshJOAghaAqjz/MY-APP-%E2%80%94-UX-UI-Mobile-App?node-id=1444-33813)
+
+### Состояния и соответствие маршрутам
+
+| Маршрут или состояние | Утверждённое поведение и текущая реализация |
+| --- | --- |
+| `CLASS` | Первый запуск, четыре состояния выбора, сохранённый класс и вход из Главной или Настроек. `ClassSelectionScreen` уже разделяет выбор черновика и сохранение кнопкой. Закрепить кнопку, добавить фразу и привязать безопасную область к системным inset. |
+| `HOME`, `TOPICS` | Шесть направлений, последнее занятие и повтор, загрузка, ошибка, пустой и недоступный банк. `HomeScreen`, `TopicSelectionScreen`, `ContentStatusPanel` и `LastLessonTile` покрывают маршруты. Обновить описания и высоту карточек, расположение истории и статусные иллюстрации. Плашку недостаточного количества заданий центрировать в доступной области. |
+| `SESSION` | Выбор ответа, одно или несколько полей, сопоставление, последовательность. `TrainingScreen`, `TrainingAnswerFields.kt`, `QuestionUi` и `AnswerAction` уже покрывают четыре механики. Объединить компоновку, сохранить доступ к ключу и объяснению, добавить визуальные состояния сохранения и перестановки. |
+| `RESULT`, `REVIEW` | Итог занятия и разбор всех четырёх форматов. Переиспользовать `ResultScreen`, `ReviewScreen`, `MistakeCard` и существующие переходы к повтору и темам. |
+| `PROGRESS` | Пустой экран, первый ответ, история, недоступный охват и ошибка чтения. Переиспользовать `ProgressScreen` и метрики, центрировать сводный счёт и пустые/ошибочные состояния. Сохранять разделение по классам и действующие правила подсчёта. |
+| `SETTINGS`, диалоги | Звук, смена класса, сброс, «О приложении», выход из тренировки, ошибка записи и завершившаяся сессия. Переиспользовать `SettingsScreen`, `SettingsTemplate`, `StateDialog`, `DialogPanel` и обработчики `LearningEvent`. Плашка «Учись офлайн» внутри контента, расстояние до навигации 24 dp при полном показе. |
+
+### Сопоставление Figma и Compose
+
+| Figma | Compose | Что требуется при реализации |
+| --- | --- | --- |
+| ENOT Foundations 1.1 и семантические цвета | `Color.kt`, `Theme.kt` | Переиспользовать базовые Primary `#0755B8`, Background `#F7F9FC`, Surface, Selected, Error `#C9323A` и существующую тематическую палитру. Проверить тёмно-зелёный текст макетов `#176340` рядом с существующим `Success #237A60`. Специфический оттенок текста хранить в той же теме. |
+| Nunito и контекстные текстовые стили | `Type.kt`, четыре ресурса Nunito | Сопоставить размеры и веса, сверить высоты строк и межбуквенные интервалы по выбранным узлам. Figma содержит как автоматические, так и явные параметры. В Compose сохраняется системное масштабирование sp. |
+| Поля, радиусы, обводки и эффектные стили | `Dimens`, `EnotRadius`, `EnotShadows`, `enotSurface` | Использовать шкалу 4–24 dp, радиусы 12/16/18/24 dp и толщины 1/1,5/2 dp. Сверить слои теней для навигации, условия, учебной плашки, поля и кнопок отдельно. |
+| Фирменный и навигационный хедеры, прогресс тренировки | `AppLogo`, `VariantHeader`, `BackButton`, `TestProgressHeader`, `StepProgressBar` | Переиспользовать оригинальный логотип, заголовки и прогресс. Сверить компактный режим и ширину колонки. Системная строка и индикатор жестов из Figma служат эталоном расположения insets. |
+| Навигация 64 dp и три вкладки | `AppNavigationBar`, Scaffold в `LearningScreen` | Сохранить ключи вкладок и Role.Tab, обновить поверхность панели и активное состояние под утверждённый вариант. Сверить 22 dp у иконок навигации с существующими 28 dp и сохранить область нажатия от 48 dp. |
+| Кнопки, класс, темы и последнее занятие | `AppButton`, `ClassCard`, `SelectionIndicator`, `TopicCard`, `LastLessonTile` | Сохранить 52 dp как базовую высоту действия с ростом под текст. Применить утверждённые состояния, тени и описания в существующих компонентах. |
+| Условие, материал, ответ и объяснение | `TaskCard`, `TrainingMaterial`, `ChoiceOption`, `TextAnswerField`, `MatchingRow`, `AnswerFeedback` | Сохранить корректные, неверные, выбранные, занятые и недоступные состояния. Сверить поля радиусом 18 dp. В Figma обводка 1 dp у пустого и заполненного поля, 1,5 dp у фокуса и после проверки. Compose использует 1,5 dp и 2 dp соответственно. Сохранить подписи полей, таблицы и мини-словарь. |
+| Элемент последовательности | `SequenceItem`, `TrainingAnswerFields.kt`, `AnswerAction.MoveSequenceItem` | В существующей строке нужны grip-vertical, перетаскиваемое состояние, отдельное удаление и меню перемещения. Действие MoveSequenceItem принимает соседний сдвиг ±1. Правильный порядок и оценивание определяются существующей моделью. |
+| Ошибки, подтверждения и «О приложении» | `StateDialog`, `DialogPanel`, `AboutTemplate` | Сохранить логику подтверждения, отличить тексты ошибок по операции и подобрать те же тени, радиусы и затемнение 36%. |
+| Оригинальные иллюстрации и Lucide | `AppLogo`, `drawable-nodpi`, `design-resources` | Логотип, основные еноты и Nunito уже в Android. `raccoon_failure`, `decor_pencil`, `decor_pen_pencil` и `grip-vertical` есть в исходных ресурсах дизайна. Их предстоит добавить в используемый Android-набор при реализации. |
+
+### Правила компоновки и изменения взаимодействия
+
+- Эталон 402×874 px соответствует 402×874 dp при масштабе 1:1. Использовать ширину окна, 24 dp полей на базовом экране, 16 dp в контрольном макете 320 dp и максимум 480 dp для контента на 600 dp. Размеры всего фрейма не задают ограничения Compose.
+- Основное действие и вкладки находятся вне прокручиваемого содержания. Поднять основное действие над IME, потреблять системный отступ один раз. При IME Next переводить фокус на следующее поле, при Done завершать ввод. Сохранять видимым поле в фокусе и область нажатия от 48 dp.
+- После учебного содержания выделить остаток до кнопки или навигации. Отдельный декор центрировать в обеих осях, использовать пропорциональное уменьшение и скрывать при нехватке места. Для пустого состояния центрировать плашку в остатке между верхом и низом, при переполнении прокручивать.
+- Без последнего занятия ряды направлений делят свободную высоту равномерно. При наличии истории использовать компактную композицию, повтор всегда доступен. При компактной высоте или крупном тексте карточки, история, плашка офлайн и длинный учебный материал достижимы прокруткой.
+- После подтверждения показать ключ и объяснение до перехода дальше. Сохранить существующий вызов `BringIntoViewRequester` в единой области прокрутки, блокировку редактирования и контекст задания. Состояния записи ответа и итога показывать на основной кнопке, ошибки и повтор различать по операции с использованием существующих механизмов `storageBusy`, `storageError` и `RetryStorage`.
+- Маркер последовательности поддерживает drag и меню «Переместить выше / ниже». Клавиатура и TalkBack вызывают те же действия. Доступные направления зависят от позиции. После перестановки сохранить фокус на том же ID и объявить новую позицию. У удаления отдельная доступная метка. При проверенном ответе элементы заблокированы.
+- Проверка при реализации включает ширины 320–600 dp, длинное содержимое, 130%, IME, TalkBack и диалоги. Целостность образовательного контента, критериев и порядка записи остаётся за существующей логикой.
+
+### Техническая готовность Figma
+
+- 106 фреймов имеют Layout Grid. Проверены вложенность, Constraints, Auto Layout и режимы Fill/Hug. Корни десяти диалогов используют слои фона и оверлея без Auto Layout. Статичные контрольные срезы прокрутки сохраняют заданные смещения.
+- Сохранены 13 локальных мастер-семейств, включая 10 наборов, 45 вариантов и три одиночных компонента. Ещё 11 семейств общие для серии. Проверены 892 экземпляра с исходными связями, 23 используемых стиля, 25 переменных и 14 хешей изображений, включая 13 оригиналов в секции ресурсов.
+- У 48 рендеров PNG совпали побайтово. На остальных 58 сравнение декодированных пикселей показало только разницу сглаживания после переноса, не более 49 пикселей на фрейм и 16 из 255 на канал. Геометрия, содержимое и зависимости сохранились.
+- Технический перенос завершён. Проверка на Android относится к реализации. Пока предстоят подключение недостающих Android-ресурсов, проверка фокуса и IME, TalkBack, перетаскивания, наложений и сценариев ошибок записи.
+
 ## ENOT Foundations 1.1 · этап 01
 
 Канонический источник — локальный ЗадачЕнот, `D:/Android Project/ZadachEnot/app/src/main/java/com/galyaminsky/zadachenot/ui/`. Значения сверены по `theme/Color.kt`, `Type.kt`, `Dimensions.kt`, `Shape.kt`, `Theme.kt`, `components/EnotPrimitives.kt`, `EnotComponents.kt` и общим фрагментам `screens/MainScreens.kt`, `AppDialogs.kt`, `TrainingScreens.kt`. В СчётЕноте (`D:/Android Project/NumCompSim_Release`) сверены `ncs_v2_brand_header.xml`, `colors_v2.xml`, `dimens_v2.xml`, общие стили и `ButtonPressAnimation.kt`. В СпикЕноте (`D:/Android Project/SpeakEnot`) сверены `ui/theme/SpeakTokens.kt`, `Type.kt`, `HomeScreen.kt`, `SpeakBottomBar.kt`, `StateComponents.kt`, `AboutScreen.kt` и визуальные переходы в `AppNavigation.kt`.
