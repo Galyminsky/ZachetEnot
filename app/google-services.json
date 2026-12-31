@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "590996779477",
+    "project_id": "zachetenot",
+    "storage_bucket": "zachetenot.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:590996779477:android:cbc1dcf2d4bb35abd38d5c",
+        "android_client_info": {
+          "package_name": "com.galyaminsky.zachetenot"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDN-YwfmzsW5fP3MzAj3Tob4kI3BlriZ10"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
