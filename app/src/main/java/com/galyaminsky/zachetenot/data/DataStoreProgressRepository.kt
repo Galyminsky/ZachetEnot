@@ -2,12 +2,15 @@ package com.galyaminsky.zachetenot.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import androidx.datastore.preferences.preferencesDataStoreFile
 import com.galyaminsky.zachetenot.domain.model.ConfirmedAnswer
 import com.galyaminsky.zachetenot.domain.model.Direction
 import com.galyaminsky.zachetenot.domain.progress.AnswerTally
@@ -15,26 +18,73 @@ import com.galyaminsky.zachetenot.domain.progress.GradeProgress
 import com.galyaminsky.zachetenot.domain.progress.LastResult
 import com.galyaminsky.zachetenot.domain.progress.ProgressRepository
 import com.galyaminsky.zachetenot.domain.progress.QuestionRevision
+import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-private val Context.learningDataStore by preferencesDataStore(name = "learning_progress_v2")
+private const val progressFileName = "learning_progress_v2"
+private val recoveryMutex = Mutex()
+
+@Volatile
+private var approvedRecoveryFile: File? = null
+
+internal val progressCorruptionHandler = ReplaceFileCorruptionHandler<Preferences> { corruption ->
+    val file = approvedRecoveryFile ?: throw corruption
+    val archived = File.createTempFile("learning-progress-", ".corrupt", file.parentFile)
+    try {
+        file.inputStream().use { input -> archived.outputStream().use { input.copyTo(it) } }
+    } catch (error: IOException) {
+        archived.delete()
+        throw error
+    }
+    emptyPreferences()
+}
+
+private val Context.learningDataStore by preferencesDataStore(
+    name = progressFileName,
+    corruptionHandler = progressCorruptionHandler,
+)
 
 internal data class LessonScope(val direction: Direction, val topicId: String? = null, val topicTitle: String? = null)
 
 internal data class ClassProgress(val progress: GradeProgress = GradeProgress(), val lastLesson: LessonScope? = null)
+
+internal class CorruptClassProgress(val grade: Int, cause: IllegalArgumentException) :
+    IOException("Cannot read progress for class $grade", cause)
 
 internal interface LearningProgressRepository : ProgressRepository {
     suspend fun soundEnabled(): Boolean
     suspend fun setSoundEnabled(enabled: Boolean)
     suspend fun snapshot(grade: Int): ClassProgress
     suspend fun selectClass(grade: Int): ClassProgress
+    suspend fun recoverClass(grade: Int): ClassProgress
+    suspend fun recoverStore()
     suspend fun finish(grade: Int, session: Long, result: LastResult, lesson: LessonScope): ClassProgress
 }
 
-internal class DataStoreProgressRepository(private val dataStore: DataStore<Preferences>) : LearningProgressRepository {
-    constructor(context: Context) : this(context.applicationContext.learningDataStore)
+internal class DataStoreProgressRepository(
+    private val dataStore: DataStore<Preferences>,
+    private val progressFile: File? = null,
+) : LearningProgressRepository {
+    constructor(context: Context) : this(
+        context.applicationContext.learningDataStore,
+        context.applicationContext.preferencesDataStoreFile(progressFileName),
+    )
+
+    override suspend fun recoverStore() {
+        recoveryMutex.withLock {
+            approvedRecoveryFile = checkNotNull(progressFile)
+            try {
+                dataStore.data.first()
+            } finally {
+                approvedRecoveryFile = null
+            }
+        }
+    }
 
     private val selectedGradeKey = intPreferencesKey("selected_grade")
     private val soundKey = booleanPreferencesKey("sound.enabled")
@@ -49,19 +99,29 @@ internal class DataStoreProgressRepository(private val dataStore: DataStore<Pref
         require(it in 1..4)
     }
 
-    override suspend fun snapshot(grade: Int): ClassProgress = dataStore.data.first().snapshot(key(grade))
+    override suspend fun snapshot(grade: Int): ClassProgress = dataStore.data.first().snapshot(grade)
 
     override suspend fun read(grade: Int): GradeProgress = snapshot(grade).progress
 
     override suspend fun selectGrade(grade: Int): GradeProgress = selectClass(grade).progress
 
-    override suspend fun selectClass(grade: Int): ClassProgress {
-        val key = key(grade)
-        return dataStore.edit { preferences ->
-            preferences.snapshot(key)
+    override suspend fun selectClass(grade: Int): ClassProgress =
+        dataStore.edit { preferences ->
+            preferences.snapshot(grade)
             preferences[selectedGradeKey] = grade
-        }.snapshot(key)
-    }
+        }.snapshot(grade)
+
+    override suspend fun recoverClass(grade: Int): ClassProgress =
+        dataStore.edit { preferences ->
+            try {
+                preferences.snapshot(grade)
+            } catch (_: CorruptClassProgress) {
+                // Invalidate any session that could have started before the repair.
+                val repaired = ClassProgress(progress = GradeProgress(session = System.currentTimeMillis()))
+                preferences[key(grade)] = Json.encodeToString(StoredGrade.from(repaired))
+            }
+            preferences[selectedGradeKey] = grade
+        }.snapshot(grade)
 
     override suspend fun beginSession(grade: Int): GradeProgress =
         update(grade) { it.copy(progress = it.progress.beginSession()) }.progress
@@ -92,10 +152,10 @@ internal class DataStoreProgressRepository(private val dataStore: DataStore<Pref
     private suspend fun update(grade: Int, change: (ClassProgress) -> ClassProgress): ClassProgress {
         val key = key(grade)
         return dataStore.edit { preferences ->
-            val previous = preferences.snapshot(key)
+            val previous = preferences.snapshot(grade)
             val updated = change(previous)
             if (updated != previous) preferences[key] = Json.encodeToString(StoredGrade.from(updated))
-        }.snapshot(key)
+        }.snapshot(grade)
     }
 
     private fun key(grade: Int): Preferences.Key<String> {
@@ -103,8 +163,16 @@ internal class DataStoreProgressRepository(private val dataStore: DataStore<Pref
         return stringPreferencesKey("grade_$grade")
     }
 
-    private fun Preferences.snapshot(key: Preferences.Key<String>): ClassProgress =
-        get(key)?.let { Json.decodeFromString<StoredGrade>(it).toDomain() } ?: ClassProgress()
+    private fun Preferences.snapshot(grade: Int): ClassProgress {
+        val key = key(grade)
+        return try {
+            get(key)?.let { Json.decodeFromString<StoredGrade>(it).toDomain() } ?: ClassProgress()
+        } catch (error: IllegalArgumentException) {
+            throw CorruptClassProgress(grade, error)
+        } catch (error: ClassCastException) {
+            throw CorruptClassProgress(grade, IllegalArgumentException("Invalid preference type", error))
+        }
+    }
 }
 
 @Serializable

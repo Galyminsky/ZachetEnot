@@ -1,8 +1,10 @@
 package com.galyaminsky.zachetenot
 
+import androidx.datastore.core.CorruptionException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.galyaminsky.zachetenot.data.ClassProgress
+import com.galyaminsky.zachetenot.data.CorruptClassProgress
 import com.galyaminsky.zachetenot.data.LearningProgressRepository
 import com.galyaminsky.zachetenot.data.LessonScope
 import com.galyaminsky.zachetenot.data.StudyDirection
@@ -23,6 +25,7 @@ import com.galyaminsky.zachetenot.domain.model.isComplete
 import com.galyaminsky.zachetenot.domain.progress.GradeProgress
 import com.galyaminsky.zachetenot.domain.progress.LastResult
 import com.galyaminsky.zachetenot.domain.progress.ProgressMetrics
+import com.galyaminsky.zachetenot.domain.test.AnswerEvaluator
 import com.galyaminsky.zachetenot.domain.test.TestEngine
 import com.galyaminsky.zachetenot.domain.test.TestSession
 import java.io.FileNotFoundException
@@ -40,6 +43,8 @@ internal val mainRoutes = listOf(Route.HOME, Route.PROGRESS, Route.SETTINGS)
 
 internal enum class ContentStatus { LOADING, READY, EMPTY, UNAVAILABLE, ERROR }
 
+internal enum class StorageOperation { INITIAL_READ, SELECT_CLASS, START_LESSON, SAVE_ANSWER, SAVE_RESULT, SAVE_SOUND, RESET }
+
 internal data class QuestionUi(
     val question: Question,
     val number: Int,
@@ -48,6 +53,9 @@ internal data class QuestionUi(
     val selectedLeftId: String? = null,
     val confirmation: ConfirmedAnswer? = null
 ) {
+    val partCorrectness: List<Boolean> =
+        confirmation?.let { AnswerEvaluator.partCorrectness(question.task, it.answer) }.orEmpty()
+
     val canConfirm: Boolean
         get() = confirmation == null && question.task.isComplete(draft)
 }
@@ -73,6 +81,10 @@ internal data class LearningState(
     val storageBusy: Boolean = true,
     val storageError: Boolean = false,
     val storageErrorDismissible: Boolean = false,
+    val storageOperation: StorageOperation? = null,
+    val retryingStorage: Boolean = false,
+    val corruptGrade: Int? = null,
+    val corruptStore: Boolean = false,
     val sessionExpired: Boolean = false
 ) {
     val visibleLastLesson: LessonScope?
@@ -111,6 +123,8 @@ internal sealed interface LearningEvent {
     data object RequestReset : LearningEvent
     data object CancelReset : LearningEvent
     data object ResetProgress : LearningEvent
+    data object RecoverClassProgress : LearningEvent
+    data object RecoverProgressStore : LearningEvent
     data object RetryStorage : LearningEvent
     data object DismissStorageError : LearningEvent
     data object LeaveAfterStorageError : LearningEvent
@@ -132,7 +146,8 @@ internal sealed interface AnswerAction {
 internal class LearningViewModel(
     private val repository: ContentRepository,
     private val progressRepository: LearningProgressRepository,
-    private val engine: TestEngine = TestEngine()
+    private val engine: TestEngine = TestEngine(),
+    private val analytics: LearningAnalytics? = null,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(LearningState(soundEnabled = false))
     val state = mutableState.asStateFlow()
@@ -147,7 +162,7 @@ internal class LearningViewModel(
     private var soundRestored = false
 
     init {
-        storage {
+        storage(StorageOperation.INITIAL_READ) {
             restoreSoundIfNeeded()
             mutableState.value = state.value.copy(grade = progressRepository.selectedGrade())
         }
@@ -166,13 +181,41 @@ internal class LearningViewModel(
         if (current.storageError) {
             if (event == LearningEvent.LeaveAfterStorageError && current.canLeaveAfterStorageError) {
                 retryStorage = null
+                val abandoned = session?.isFinished == false
                 leaveLesson(sessionOrigin)
-                mutableState.value = state.value.copy(storageError = false, storageErrorDismissible = false)
+                mutableState.value = state.value.copy(storageError = false, storageErrorDismissible = false,
+                    storageOperation = null, corruptGrade = null, corruptStore = false)
+                if (abandoned) {
+                    report(LearningAnalyticsEvent.TRAINING_ABANDONED, current.grade, current.direction, current.section?.id)
+                }
             }
             if (event == LearningEvent.RetryStorage) retryStorage?.invoke()
+            if (event == LearningEvent.RecoverClassProgress) current.corruptGrade?.let { grade ->
+                storage(StorageOperation.SELECT_CLASS) {
+                    val saved = progressRepository.recoverClass(grade)
+                    gradeProgress = saved.progress
+                    load(grade, Route.HOME, saved.lastLesson)
+                }
+            }
+            if (event == LearningEvent.RecoverProgressStore && current.corruptStore) {
+                storage(StorageOperation.INITIAL_READ) {
+                    progressRepository.recoverStore()
+                    loadJob?.cancel()
+                    content = null
+                    session = null
+                    gradeProgress = GradeProgress()
+                    soundRestored = false
+                    mutableState.value = LearningState(
+                        soundEnabled = false, storageOperation = StorageOperation.INITIAL_READ,
+                    )
+                    restoreSoundIfNeeded()
+                    mutableState.value = state.value.copy(grade = progressRepository.selectedGrade())
+                }
+            }
             if (event == LearningEvent.DismissStorageError && current.storageErrorDismissible) {
                 retryStorage = null
-                mutableState.value = current.copy(storageError = false, storageErrorDismissible = false)
+                mutableState.value = current.copy(storageError = false, storageErrorDismissible = false,
+                    storageOperation = null, corruptGrade = null, corruptStore = false)
             }
             return
         }
@@ -191,7 +234,7 @@ internal class LearningViewModel(
 
         when (event) {
             is LearningEvent.SetSound -> if (current.route == Route.SETTINGS && current.soundEnabled != event.enabled) {
-                storage {
+                storage(StorageOperation.SAVE_SOUND) {
                     mutableState.value = state.value.copy(soundEnabled = event.enabled)
                     var saved = false
                     try {
@@ -203,12 +246,13 @@ internal class LearningViewModel(
                 }
             }
             is LearningEvent.SelectGrade -> if (current.route == Route.CLASS && event.grade in AppCatalog.grades) {
-                storage {
+                storage(StorageOperation.SELECT_CLASS) {
                     // The initial read error may have been dismissed without retrying.
                     restoreSoundIfNeeded()
                     val saved = progressRepository.selectClass(event.grade)
                     gradeProgress = saved.progress
                     load(event.grade, Route.HOME, saved.lastLesson)
+                    report(LearningAnalyticsEvent.GRADE_SELECTED, event.grade)
                 }
             }
             is LearningEvent.OpenTab -> if (current.route in mainRoutes && event.route in mainRoutes) {
@@ -216,9 +260,10 @@ internal class LearningViewModel(
             }
             is LearningEvent.SelectDirection -> if (current.route == Route.HOME && current.contentStatus == ContentStatus.READY) {
                 mutableState.value = current.copy(route = Route.TOPICS, direction = event.direction, section = null)
+                report(LearningAnalyticsEvent.DIRECTION_SELECTED, current.grade, event.direction)
             }
             is LearningEvent.StartLesson -> if (current.route == Route.TOPICS) {
-                current.direction?.let { startLesson(it, event.sectionId, Route.TOPICS) }
+                current.direction?.let { startLesson(it, event.sectionId, Route.TOPICS, choosingTopic = true) }
             }
             is LearningEvent.QuestionAction -> onQuestionAction(event)
             LearningEvent.ChangeGrade -> if (current.route == Route.HOME || current.route == Route.SETTINGS) {
@@ -236,12 +281,16 @@ internal class LearningViewModel(
             LearningEvent.KeepLearning -> if (current.confirmExit) {
                 mutableState.value = current.copy(confirmExit = false)
             }
-            LearningEvent.LeaveSession -> if (current.confirmExit) leaveLesson(sessionOrigin)
+            LearningEvent.LeaveSession -> if (current.confirmExit) {
+                leaveLesson(sessionOrigin)
+                report(LearningAnalyticsEvent.TRAINING_ABANDONED, current.grade, current.direction, current.section?.id)
+            }
             LearningEvent.Retry -> if (current.route == Route.RESULT || current.route == Route.REVIEW) {
                 current.direction?.let { startLesson(it, current.section?.id, sessionOrigin) }
             }
             LearningEvent.Review -> if (current.route == Route.RESULT && (current.summary?.result?.incorrectCount ?: 0) > 0) {
                 mutableState.value = current.copy(route = Route.REVIEW)
+                report(LearningAnalyticsEvent.ERROR_REVIEW_OPENED, current.grade, current.direction, current.section?.id)
             }
             LearningEvent.BackToTopics -> if (current.route == Route.RESULT) {
                 leaveLesson(Route.TOPICS)
@@ -253,26 +302,41 @@ internal class LearningViewModel(
             LearningEvent.ResetProgress -> if (current.confirmReset) {
                 val grade = current.grade ?: return
                 mutableState.value = current.copy(confirmReset = false)
-                storage {
+                storage(StorageOperation.RESET) {
                     updateProgress(progressRepository.reset(grade))
                     mutableState.value = state.value.copy(summary = null, lastLesson = null, resetCompleted = true)
                 }
             }
             LearningEvent.RetryStorage, LearningEvent.DismissStorageError, LearningEvent.LeaveAfterStorageError,
-            LearningEvent.DismissSessionExpired -> Unit
+            LearningEvent.DismissSessionExpired, LearningEvent.RecoverClassProgress, LearningEvent.RecoverProgressStore -> Unit
         }
     }
 
-    private fun storage(dismissible: Boolean = true, action: suspend () -> Unit) {
-        retryStorage = { storage(dismissible, action) }
-        mutableState.value = state.value.copy(storageBusy = true, storageError = false)
+    private fun storage(
+        operation: StorageOperation,
+        dismissible: Boolean = true,
+        retrying: Boolean = false,
+        action: suspend () -> Unit,
+    ) {
+        retryStorage = { storage(operation, dismissible, retrying = true, action = action) }
+        mutableState.value = state.value.copy(
+            storageBusy = true, storageError = false, storageOperation = operation,
+            retryingStorage = retrying, corruptGrade = null, corruptStore = false,
+        )
         viewModelScope.launch {
             try {
                 action()
                 retryStorage = null
-                mutableState.value = state.value.copy(storageBusy = false, storageErrorDismissible = false)
+                mutableState.value = state.value.copy(
+                    storageBusy = false, storageErrorDismissible = false,
+                    storageOperation = null, retryingStorage = false,
+                )
             } catch (error: CancellationException) {
                 throw error
+            } catch (error: CorruptClassProgress) {
+                showStorageError(dismissible, corruptGrade = error.grade)
+            } catch (_: CorruptionException) {
+                showStorageError(dismissible, corruptStore = true)
             } catch (_: IOException) {
                 showStorageError(dismissible)
             } catch (_: IllegalArgumentException) {
@@ -281,9 +345,10 @@ internal class LearningViewModel(
         }
     }
 
-    private fun showStorageError(dismissible: Boolean) {
+    private fun showStorageError(dismissible: Boolean, corruptGrade: Int? = null, corruptStore: Boolean = false) {
         mutableState.value = state.value.copy(
-            storageBusy = false, storageError = true, storageErrorDismissible = dismissible
+            storageBusy = false, storageError = true, storageErrorDismissible = dismissible,
+            retryingStorage = false, corruptGrade = corruptGrade, corruptStore = corruptStore,
         )
     }
 
@@ -310,7 +375,8 @@ internal class LearningViewModel(
         val summary = state.value.summary.takeIf { state.value.grade == grade }
         mutableState.value = LearningState(
             route = route, grade = grade, summary = summary, progress = gradeProgress.metrics(grade, null),
-            soundEnabled = state.value.soundEnabled, storageBusy = state.value.storageBusy, lastLesson = lastLesson
+            soundEnabled = state.value.soundEnabled, storageBusy = state.value.storageBusy, lastLesson = lastLesson,
+            storageOperation = state.value.storageOperation
         )
         loadJob = viewModelScope.launch {
             try {
@@ -339,7 +405,23 @@ internal class LearningViewModel(
         }
     }
 
-    private fun startLesson(direction: Direction, sectionId: String?, origin: Route) {
+    private fun report(
+        event: LearningAnalyticsEvent,
+        grade: Int?,
+        direction: Direction? = null,
+        topicId: String? = null,
+    ) {
+        if (grade == null) return
+        try {
+            analytics?.log(event, grade, direction, topicId)
+        } catch (_: RuntimeException) {
+            // A reporting failure must not turn a successful action into a storage error.
+        } catch (_: LinkageError) {
+            // Learning remains available if an optional SDK reference cannot be loaded.
+        }
+    }
+
+    private fun startLesson(direction: Direction, sectionId: String?, origin: Route, choosingTopic: Boolean = false) {
         val current = state.value
         val grade = current.grade ?: return
         val bank = content ?: return
@@ -347,7 +429,7 @@ internal class LearningViewModel(
         val section = sectionId?.let { id -> catalogue.sections.firstOrNull { it.id == id } ?: return }
         val prepared = engine.startSession(bank.questions, grade, direction, progress = gradeProgress,
             questionIds = section?.questionIds) ?: return
-        storage {
+        storage(StorageOperation.START_LESSON) {
             updateProgress(progressRepository.beginSession(grade))
             sessionNumber = gradeProgress.session
             session = prepared
@@ -356,6 +438,10 @@ internal class LearningViewModel(
                 route = Route.SESSION, direction = direction, section = section,
                 current = prepared.questionUi(), summary = null,
             )
+            if (choosingTopic && section != null) {
+                report(LearningAnalyticsEvent.TOPIC_SELECTED, grade, direction, section.id)
+            }
+            report(LearningAnalyticsEvent.TRAINING_STARTED, grade, direction, section?.id)
         }
     }
 
@@ -372,7 +458,7 @@ internal class LearningViewModel(
                 val timestamp = System.currentTimeMillis()
                 val direction = requireNotNull(screen.question.direction)
                 val number = sessionNumber
-                storage(dismissible = false) {
+                storage(StorageOperation.SAVE_ANSWER, dismissible = false) {
                     val progress = progressRepository.record(confirmation.grade, number, confirmation, direction, timestamp)
                     if (progress.session == number) {
                         updateProgress(progress)
@@ -390,13 +476,14 @@ internal class LearningViewModel(
                     val grade = requireNotNull(current.grade)
                     val number = sessionNumber
                     val lesson = LessonScope(requireNotNull(current.direction), current.section?.id, current.section?.title)
-                    storage(dismissible = false) {
+                    storage(StorageOperation.SAVE_RESULT, dismissible = false) {
                         val saved = progressRepository.finish(
                             grade, number, LastResult(summary.result.correctCount, summary.result.totalCount), lesson
                         )
                         if (applySessionProgress(saved, number)) {
                             session = null
                             mutableState.value = state.value.copy(route = Route.RESULT, current = null, summary = summary)
+                            report(LearningAnalyticsEvent.TRAINING_COMPLETED, grade, lesson.direction, lesson.topicId)
                         }
                     }
                 } else {

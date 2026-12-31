@@ -11,7 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -38,6 +37,9 @@ internal fun DialogPanel(
     verticalGap: Dp = Dimens.Space12,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val shortWindow = with(LocalDensity.current) {
+        androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp() < Dimens.DialogMaxWidth * fontScale
+    }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val view = LocalView.current
         SideEffect {
@@ -49,7 +51,6 @@ internal fun DialogPanel(
         val surface = modifier.padding(horizontal = horizontalMargin, vertical = Dimens.Space16).widthIn(max = maxWidth).fillMaxWidth()
             .enotSurface(color = Surface, border = BorderStroke(width = Dimens.BorderWidth, color = Border), shadows = EnotShadows.Dialog)
             .semantics { paneTitle = title }
-        val shortWindow = LocalConfiguration.current.screenHeightDp.dp < Dimens.DialogMaxWidth * LocalDensity.current.fontScale
         if (footer == null || shortWindow) {
             Column(modifier = surface.verticalScroll(rememberScrollState()).padding(Dimens.Space24),
                 verticalArrangement = Arrangement.spacedBy(verticalGap)) {

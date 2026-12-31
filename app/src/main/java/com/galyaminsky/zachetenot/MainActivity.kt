@@ -24,7 +24,11 @@ class MainActivity : ComponentActivity() {
         val viewModel = ViewModelProvider(this, viewModelFactory {
             initializer {
                 val context = this@MainActivity.applicationContext
-                LearningViewModel(AssetContentRepository(context), DataStoreProgressRepository(context))
+                LearningViewModel(
+                    AssetContentRepository(context),
+                    DataStoreProgressRepository(context),
+                    analytics = context as? LearningAnalytics,
+                )
             }
         })[LearningViewModel::class.java]
 

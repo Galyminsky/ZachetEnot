@@ -2,6 +2,7 @@ package com.galyaminsky.zachetenot.domain.test
 
 import com.galyaminsky.zachetenot.domain.model.Answer
 import com.galyaminsky.zachetenot.domain.model.QuestionTask
+import com.galyaminsky.zachetenot.domain.model.TextField
 import java.text.Normalizer
 
 object AnswerEvaluator {
@@ -20,6 +21,23 @@ object AnswerEvaluator {
         return if (correct) 1 else 0
     }
 
+    fun partCorrectness(task: QuestionTask, answer: Answer): List<Boolean> = when (task) {
+        is QuestionTask.SingleChoice -> listOf(score(task, answer) == 1)
+        is QuestionTask.TextInput -> {
+            val values = (answer as? Answer.TextInput)?.fields.orEmpty().associate { it.fieldId to it.value }
+            task.fields.map { field -> values[field.id]?.let { matchesField(field, it) } ?: false }
+        }
+        is QuestionTask.Matching -> {
+            val selected = (answer as? Answer.Matching)?.pairs.orEmpty().associate { it.leftId to it.rightId }
+            val expected = task.pairs.associate { it.leftId to it.rightId }
+            task.left.map { selected[it.id] == expected.getValue(it.id) }
+        }
+        is QuestionTask.Sequence -> {
+            val order = (answer as? Answer.Sequence)?.orderIds.orEmpty()
+            task.orderIds.mapIndexed { index, id -> order.getOrNull(index) == id }
+        }
+    }
+
     private fun matchesFields(task: QuestionTask.TextInput, answer: Answer.TextInput): Boolean {
         if (answer.fields.size != task.fields.size) return false
 
@@ -28,10 +46,14 @@ object AnswerEvaluator {
 
         return task.fields.all { field ->
             val value = valuesById[field.id] ?: return@all false
-            val normalizedValue = Normalizer.normalize(value.trim(' '), Normalizer.Form.NFC)
-            field.acceptedAnswers.any { expected ->
-                normalizedValue == Normalizer.normalize(expected, Normalizer.Form.NFC)
-            }
+            matchesField(field, value)
+        }
+    }
+
+    private fun matchesField(field: TextField, value: String): Boolean {
+        val normalizedValue = Normalizer.normalize(value.trim(' '), Normalizer.Form.NFC)
+        return field.acceptedAnswers.any { expected ->
+            normalizedValue == Normalizer.normalize(expected, Normalizer.Form.NFC)
         }
     }
 }

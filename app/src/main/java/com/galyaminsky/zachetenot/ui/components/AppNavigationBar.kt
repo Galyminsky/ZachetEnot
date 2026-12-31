@@ -20,7 +20,7 @@ import com.galyaminsky.zachetenot.ui.theme.*
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-data class NavItem(val label: String, @DrawableRes val icon: Int)
+data class NavItem(val label: String, @param:DrawableRes val icon: Int)
 
 @Composable
 fun AppNavigationBar(items: List<NavItem>, selectedIndex: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, topGap: Dp = Dimens.Space4) {

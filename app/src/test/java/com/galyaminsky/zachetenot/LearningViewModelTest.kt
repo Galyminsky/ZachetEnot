@@ -15,7 +15,9 @@ import com.galyaminsky.zachetenot.domain.model.Topic
 import com.galyaminsky.zachetenot.domain.progress.GradeProgress
 import com.galyaminsky.zachetenot.domain.progress.LastResult
 import com.galyaminsky.zachetenot.domain.test.TestSession
+import androidx.datastore.core.CorruptionException
 import com.galyaminsky.zachetenot.data.ClassProgress
+import com.galyaminsky.zachetenot.data.CorruptClassProgress
 import com.galyaminsky.zachetenot.data.LearningProgressRepository
 import com.galyaminsky.zachetenot.data.LessonScope
 import java.io.FileNotFoundException
@@ -113,7 +115,7 @@ class LearningViewModelTest {
     fun gradeSelectionLoadsCatalogAndDistinguishesLoadingEmptyUnavailableAndError() = withMain {
         val loaded = CompletableDeferred<ContentBundle>()
         val requested = mutableListOf<Int>()
-        val viewModel = model { grade ->
+        val viewModel = model(load = { grade ->
             requested += grade
             when (grade) {
                 1 -> loaded.await()
@@ -121,7 +123,7 @@ class LearningViewModelTest {
                 3 -> throw FileNotFoundException("RU03")
                 else -> throw IllegalArgumentException("Invalid package")
             }
-        }
+        })
 
         viewModel.onEvent(LearningEvent.SelectGrade(1))
         runCurrent()
@@ -144,7 +146,10 @@ class LearningViewModelTest {
 
     @Test
     fun fourFormatsReachResultAndReviewWithStableConfirmationAndRealScore() = withMain {
-        val viewModel = enterDirection(load = { grade -> bundle(grade).let { it.copy(questions = it.questions.take(10)) } })
+        val analytics = RecordedAnalytics()
+        val viewModel = enterDirection(analytics = analytics) { grade ->
+            bundle(grade).let { it.copy(questions = it.questions.take(10)) }
+        }
         viewModel.onEvent(LearningEvent.StartLesson())
         runCurrent()
         assertEquals(Route.SESSION, viewModel.state.value.route)
@@ -197,7 +202,18 @@ class LearningViewModelTest {
         assertEquals(10, viewModel.state.value.progress?.overall?.answered)
         assertEquals(LastResult(9, 10), viewModel.state.value.progress?.lastResult)
         viewModel.onEvent(LearningEvent.Review)
+        viewModel.onEvent(LearningEvent.Review)
         assertEquals(Route.REVIEW, viewModel.state.value.route)
+        assertEquals(
+            listOf(
+                ReportedEvent(LearningAnalyticsEvent.GRADE_SELECTED, 1),
+                ReportedEvent(LearningAnalyticsEvent.DIRECTION_SELECTED, 1, Direction.WORD),
+                ReportedEvent(LearningAnalyticsEvent.TRAINING_STARTED, 1, Direction.WORD),
+                ReportedEvent(LearningAnalyticsEvent.TRAINING_COMPLETED, 1, Direction.WORD),
+                ReportedEvent(LearningAnalyticsEvent.ERROR_REVIEW_OPENED, 1, Direction.WORD),
+            ),
+            analytics.events,
+        )
         viewModel.onEvent(LearningEvent.Back)
         assertEquals(Route.RESULT, viewModel.state.value.route)
         viewModel.onEvent(LearningEvent.Retry)
@@ -208,7 +224,8 @@ class LearningViewModelTest {
 
     @Test
     fun optionalTopicStartsDirectlyAndBackCanCancelOrConfirmExit() = withMain {
-        val viewModel = enterDirection()
+        val analytics = RecordedAnalytics()
+        val viewModel = enterDirection(analytics = analytics)
         viewModel.onEvent(LearningEvent.StartLesson("missing"))
         assertEquals(Route.TOPICS, viewModel.state.value.route)
         viewModel.onEvent(LearningEvent.StartLesson(wordSection))
@@ -229,6 +246,17 @@ class LearningViewModelTest {
         assertFalse(viewModel.state.value.confirmExit)
         assertNull(viewModel.state.value.current)
         assertNull(viewModel.state.value.summary)
+        viewModel.onEvent(LearningEvent.LeaveSession)
+        assertEquals(
+            listOf(
+                ReportedEvent(LearningAnalyticsEvent.GRADE_SELECTED, 1),
+                ReportedEvent(LearningAnalyticsEvent.DIRECTION_SELECTED, 1, Direction.WORD),
+                ReportedEvent(LearningAnalyticsEvent.TOPIC_SELECTED, 1, Direction.WORD, wordSection),
+                ReportedEvent(LearningAnalyticsEvent.TRAINING_STARTED, 1, Direction.WORD, wordSection),
+                ReportedEvent(LearningAnalyticsEvent.TRAINING_ABANDONED, 1, Direction.WORD, wordSection),
+            ),
+            analytics.events,
+        )
     }
 
     @Test
@@ -459,6 +487,99 @@ class LearningViewModelTest {
         assertNull(progress.read(1).lastResult)
     }
 
+    @Test
+    fun resultWriteRetriesOnceDespiteRepeatedActions() = withMain {
+        val progress = MemoryProgress()
+        val analytics = RecordedAnalytics()
+        val viewModel = enterDirection(progress, analytics)
+        viewModel.onEvent(LearningEvent.StartLesson(wordSection))
+        runCurrent()
+        advanceToLastQuestion(viewModel)
+        viewModel.answer(AnswerAction.Choose("b"))
+        viewModel.answer(AnswerAction.Confirm)
+        viewModel.answer(AnswerAction.Confirm)
+        runCurrent()
+
+        progress.failNextFinish = true
+        viewModel.answer(AnswerAction.Next)
+        runCurrent()
+        assertEquals(StorageOperation.SAVE_RESULT, viewModel.state.value.storageOperation)
+        assertTrue(analytics.events.none { it.event == LearningAnalyticsEvent.TRAINING_COMPLETED })
+
+        viewModel.onEvent(LearningEvent.RetryStorage)
+        assertTrue(viewModel.state.value.retryingStorage)
+        viewModel.onEvent(LearningEvent.RetryStorage)
+        viewModel.answer(AnswerAction.Next)
+        runCurrent()
+
+        assertEquals(Route.RESULT, viewModel.state.value.route)
+        assertEquals(2, progress.finishAttempts)
+        assertEquals(
+            listOf(ReportedEvent(LearningAnalyticsEvent.TRAINING_COMPLETED, 1, Direction.WORD, wordSection)),
+            analytics.events.filter { it.event == LearningAnalyticsEvent.TRAINING_COMPLETED },
+        )
+        assertEquals(LastResult(10, 10), progress.read(1).lastResult)
+        assertEquals(10, progress.read(1).answers.sumOf { it.answered })
+    }
+
+    @Test
+    fun failedRepeatFromProgressReportsStartOperation() = withMain {
+        val progress = MemoryProgress()
+        progress.finish(1, progress.beginSession(1).session, LastResult(1, 1), LessonScope(Direction.WORD))
+        val failingAnalytics = LearningAnalytics { _, _, _, _ -> error("Analytics unavailable") }
+        val viewModel = model(progress, ::bundle, failingAnalytics)
+        viewModel.onEvent(LearningEvent.SelectGrade(1))
+        runCurrent()
+        viewModel.onEvent(LearningEvent.OpenTab(Route.PROGRESS))
+        progress.failNextStart = true
+        viewModel.onEvent(LearningEvent.RepeatLastLesson)
+        runCurrent()
+        assertEquals(Route.PROGRESS, viewModel.state.value.route)
+        assertTrue(viewModel.state.value.storageError)
+        assertEquals(StorageOperation.START_LESSON, viewModel.state.value.storageOperation)
+
+        viewModel.onEvent(LearningEvent.RetryStorage)
+        runCurrent()
+        assertEquals(Route.SESSION, viewModel.state.value.route)
+        assertNull(viewModel.state.value.storageOperation)
+    }
+
+    @Test
+    fun damagedClassRequiresExplicitRecovery() = withMain {
+        val progress = MemoryProgress().apply { damagedClass = 2 }
+        val viewModel = model(progress, ::bundle)
+        viewModel.onEvent(LearningEvent.SelectGrade(2))
+        runCurrent()
+        assertEquals(2, viewModel.state.value.corruptGrade)
+        viewModel.onEvent(LearningEvent.RetryStorage)
+        runCurrent()
+        assertEquals(Route.CLASS, viewModel.state.value.route)
+        assertEquals(2, progress.damagedClass)
+
+        viewModel.onEvent(LearningEvent.RecoverClassProgress)
+        runCurrent()
+        assertEquals(Route.HOME, viewModel.state.value.route)
+        assertEquals(2, viewModel.state.value.grade)
+        assertNull(viewModel.state.value.corruptGrade)
+    }
+
+    @Test
+    fun damagedStoreRequiresExplicitRecoveryAndRestartsAtClassSelection() = withMain {
+        val progress = MemoryProgress().apply { damagedStore = true }
+        val viewModel = model(progress, ::bundle)
+        assertTrue(viewModel.state.value.corruptStore)
+        viewModel.onEvent(LearningEvent.RetryStorage)
+        runCurrent()
+        assertTrue(progress.damagedStore)
+
+        viewModel.onEvent(LearningEvent.RecoverProgressStore)
+        runCurrent()
+        assertFalse(progress.damagedStore)
+        assertFalse(viewModel.state.value.storageError)
+        assertTrue(viewModel.state.value.soundEnabled)
+        assertEquals(Route.CLASS, viewModel.state.value.route)
+    }
+
     private fun TestScope.advanceToLastQuestion(viewModel: LearningViewModel) {
         repeat(9) {
             viewModel.answer(AnswerAction.Choose("b"))
@@ -472,17 +593,37 @@ class LearningViewModelTest {
 
     private fun TestScope.enterDirection(
         progress: MemoryProgress = MemoryProgress(),
+        analytics: LearningAnalytics? = null,
         load: suspend (Int) -> ContentBundle = ::bundle,
-    ): LearningViewModel = model(progress, load).also {
+    ): LearningViewModel = model(progress, load, analytics).also {
         it.onEvent(LearningEvent.SelectGrade(1))
         runCurrent()
         it.onEvent(LearningEvent.SelectDirection(Direction.WORD))
     }
 
-    private fun TestScope.model(progress: MemoryProgress = MemoryProgress(), load: suspend (Int) -> ContentBundle) =
+    private fun TestScope.model(
+        progress: MemoryProgress = MemoryProgress(),
+        load: suspend (Int) -> ContentBundle,
+        analytics: LearningAnalytics? = null,
+    ) =
         LearningViewModel(object : ContentRepository {
             override suspend fun loadContent(grade: Int): ContentBundle = load(grade)
-        }, progress).also { runCurrent() }
+        }, progress, analytics = analytics).also { runCurrent() }
+
+    private data class ReportedEvent(
+        val event: LearningAnalyticsEvent,
+        val grade: Int,
+        val direction: Direction? = null,
+        val topicId: String? = null,
+    )
+
+    private class RecordedAnalytics : LearningAnalytics {
+        val events = mutableListOf<ReportedEvent>()
+
+        override fun log(event: LearningAnalyticsEvent, grade: Int, direction: Direction?, topicId: String?) {
+            events += ReportedEvent(event, grade, direction, topicId)
+        }
+    }
 
     private class MemoryProgress : LearningProgressRepository {
         private val grades = mutableMapOf<Int, GradeProgress>()
@@ -490,10 +631,15 @@ class LearningViewModelTest {
         private var selected: Int? = null
         var failNextWrite = false
         var failNextFinish = false
+        var failNextStart = false
+        var finishAttempts = 0
+        var damagedClass: Int? = null
+        var damagedStore = false
         var soundWriteGate: CompletableDeferred<Unit>? = null
         private var sound = true
         var failNextSoundRead = false
         override suspend fun soundEnabled(): Boolean {
+            if (damagedStore) throw CorruptionException("Fixture damaged file")
             if (failNextSoundRead) {
                 failNextSoundRead = false
                 throw IOException("Fixture sound read error")
@@ -512,8 +658,22 @@ class LearningViewModelTest {
         override suspend fun read(grade: Int) = grades[grade] ?: GradeProgress()
         override suspend fun selectGrade(grade: Int) = read(grade).also { selected = grade }
         override suspend fun snapshot(grade: Int) = ClassProgress(read(grade), lessons[grade])
-        override suspend fun selectClass(grade: Int) = ClassProgress(selectGrade(grade), lessons[grade])
-        override suspend fun beginSession(grade: Int) = read(grade).beginSession().also { grades[grade] = it }
+        override suspend fun selectClass(grade: Int): ClassProgress {
+            if (damagedClass == grade) throw CorruptClassProgress(grade, IllegalArgumentException("Fixture damaged class"))
+            return ClassProgress(selectGrade(grade), lessons[grade])
+        }
+        override suspend fun recoverClass(grade: Int): ClassProgress {
+            if (damagedClass == grade) damagedClass = null
+            return selectClass(grade)
+        }
+        override suspend fun recoverStore() { damagedStore = false }
+        override suspend fun beginSession(grade: Int): GradeProgress {
+            if (failNextStart) {
+                failNextStart = false
+                throw IOException("Fixture start error")
+            }
+            return read(grade).beginSession().also { grades[grade] = it }
+        }
         override suspend fun record(grade: Int, session: Long, answer: ConfirmedAnswer, direction: Direction, timestamp: Long): GradeProgress {
             if (failNextWrite) {
                 failNextWrite = false
@@ -524,6 +684,7 @@ class LearningViewModelTest {
         override suspend fun finish(grade: Int, session: Long, result: LastResult) =
             read(grade).finish(session, result).also { grades[grade] = it }
         override suspend fun finish(grade: Int, session: Long, result: LastResult, lesson: LessonScope): ClassProgress {
+            finishAttempts++
             if (failNextFinish) {
                 failNextFinish = false
                 throw IOException("Fixture result write error")

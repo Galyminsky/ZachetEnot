@@ -76,13 +76,15 @@ fun ResultScreen(
             border = BorderStroke(width = Dimens.BorderWidth, color = Border), shadows = EnotShadows.Card)
             .padding(horizontal = Dimens.Space16, vertical = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(Dimens.Space8), verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {},
+                horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(text = stringResource(R.string.learning_score_fraction, result.correctCount, result.totalCount),
                     style = EnotTypography.Display, color = SuccessInk, textAlign = TextAlign.Center)
                 Text(text = stringResource(R.string.learning_result_hits), style = EnotTypography.BodySmall,
                     color = TextSecondary, textAlign = TextAlign.Center)
             }
-            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {},
+                horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(text = result.incorrectCount.toString(), style = EnotTypography.Display,
                     color = if (allCorrect) TextPrimary else Error)
                 Text(text = stringResource(R.string.learning_result_misses), style = EnotTypography.BodySmall,

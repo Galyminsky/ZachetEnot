@@ -79,7 +79,7 @@ internal fun ProgressScreen(
                     modifier = Modifier.fillMaxWidth(), style = AppButtonStyle.Secondary,
                     textStyle = EnotTypography.CompactAction)
             }
-            progress != null -> {
+            else -> {
                 OverallMetrics(totals = progress.overall)
                 if (progress.directions.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(Dimens.Space12)) {

@@ -1,23 +1,24 @@
 package com.galyaminsky.zachetenot.ui.screens.settings
 
-import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import com.galyaminsky.zachetenot.BuildConfig
 import com.galyaminsky.zachetenot.R
 import com.galyaminsky.zachetenot.ui.LocalUiTap
+import com.galyaminsky.zachetenot.ui.components.AppButton
+import com.galyaminsky.zachetenot.ui.components.AppButtonStyle
 import com.galyaminsky.zachetenot.ui.components.TopicCard
 import com.galyaminsky.zachetenot.ui.components.enotSurface
 import com.galyaminsky.zachetenot.ui.screens.AboutTemplate
@@ -42,9 +43,27 @@ fun SettingsScreen(
     resetCompleted: Boolean = false,
 ) {
     var showAbout by rememberSaveable { mutableStateOf(false) }
+    var legalDocument by rememberSaveable { mutableStateOf<LegalDocument?>(null) }
     val tap = LocalUiTap.current
-    SettingsTemplate(modifier = modifier, soundEnabled = soundEnabled, onSoundChanged = onSoundChanged,
-        enabled = enabled) {
+    SettingsTemplate(
+        modifier = modifier, soundEnabled = soundEnabled, onSoundChanged = onSoundChanged,
+        enabled = enabled,
+        legalLinks = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                LegalDocument.entries.forEach { document ->
+                    AppButton(
+                        text = stringResource(document.linkLabel),
+                        onClick = { tap(); legalDocument = document },
+                        modifier = Modifier.fillMaxWidth(),
+                        style = AppButtonStyle.Text,
+                        height = Dimens.MinTouchTarget,
+                        textStyle = EnotTypography.Link,
+                        alignStart = true,
+                    )
+                }
+            }
+        },
+    ) {
         TopicCard(title = stringResource(R.string.learning_change_grade), description = gradeLabel,
             leadingIcon = R.drawable.ic_lucide_graduation_cap, onClick = onGradeClick, compact = true, settingsRow = true, enabled = enabled)
         TopicCard(title = stringResource(R.string.progress_reset),
@@ -64,15 +83,6 @@ fun SettingsScreen(
             leadingIcon = R.drawable.ic_lucide_info, compact = true, settingsRow = true, enabled = enabled)
     }
     if (showAbout) {
-        val context = LocalContext.current
-        val version = remember(context) {
-            try {
-                @Suppress("DEPRECATION")
-                context.packageManager.getPackageInfo(context.packageName, 0).versionName
-            } catch (_: PackageManager.NameNotFoundException) {
-                null
-            }
-        }
         AboutTemplate(title = stringResource(R.string.learning_about),
             subtitle = stringResource(R.string.learning_about_subtitle),
             description = stringResource(R.string.learning_about_description),
@@ -80,11 +90,14 @@ fun SettingsScreen(
                 tap()
                 showAbout = false
             }) {
-            if (!version.isNullOrBlank()) {
-                Text(text = stringResource(R.string.learning_about_version, version),
+            if (BuildConfig.VERSION_NAME.isNotBlank()) {
+                Text(text = stringResource(R.string.learning_about_version, BuildConfig.VERSION_NAME),
                     style = EnotTypography.BodySmall, color = TextSecondary, modifier = Modifier.fillMaxWidth(),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
+    }
+    legalDocument?.let { document ->
+        LegalDocumentDialog(document = document, onClose = { tap(); legalDocument = null })
     }
 }

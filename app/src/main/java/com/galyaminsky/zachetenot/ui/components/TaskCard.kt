@@ -36,7 +36,7 @@ fun TaskCard(
 
 @Composable
 internal fun TrainingMaterial(material: String) {
-    val glossaryStart = glossaryMarker.find(material)?.range?.first
+    val glossaryStart = glossaryStart(material)
     val glossary = glossaryStart?.let(material::substring)
     val headingEnd = glossary?.indexOf(". ") ?: -1
     if (glossary == null || headingEnd < 0) {
@@ -52,6 +52,8 @@ internal fun TrainingMaterial(material: String) {
 }
 
 private val glossaryMarker = Regex("Учебный мини[-‑]словарь", RegexOption.IGNORE_CASE)
+internal fun glossaryStart(material: String): Int? = glossaryMarker.find(material)?.range?.first
+
 private val glossaryEntryBreak = Regex("(?<=\\.)\\s+(?=\\p{Lu})")
 
 @Composable

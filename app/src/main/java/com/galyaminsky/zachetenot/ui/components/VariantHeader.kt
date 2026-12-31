@@ -16,7 +16,7 @@ import com.galyaminsky.zachetenot.ui.theme.*
 
 // Compact BrandHeader from ZadachEnot. The complete logo and the text column are separate.
 @Composable
-fun VariantHeader(label: String = "", modifier: Modifier = Modifier) {
+fun VariantHeader(modifier: Modifier = Modifier, label: String = "") {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.Space4)) {
         Row(modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.BrandDecorMax),
             horizontalArrangement = Arrangement.spacedBy(Dimens.Space8),

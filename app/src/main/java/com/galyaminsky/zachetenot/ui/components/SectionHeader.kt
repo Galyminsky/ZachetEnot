@@ -13,7 +13,7 @@ import com.galyaminsky.zachetenot.ui.theme.TextPrimary
 import com.galyaminsky.zachetenot.ui.theme.TextSecondary
 
 @Composable
-fun SectionHeader(title: String, trailing: String? = null, modifier: Modifier = Modifier) {
+fun SectionHeader(title: String, modifier: Modifier = Modifier, trailing: String? = null) {
     Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(text = title, style = EnotTypography.SectionTitle, color = TextPrimary)
         if (trailing != null) Text(text = trailing, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
