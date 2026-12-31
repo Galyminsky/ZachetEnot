@@ -71,7 +71,14 @@
     <string name="learning_repeat_last">Повторить занятие</string>
     <string name="learning_about">О приложении</string>
     <string name="learning_about_subtitle">Офлайн-тренажёр русского языка для 1–4 классов</string>
-    <string name="learning_about_description">Выбирай темы и закрепляй то, что изучил в школе.</string>
+    <string name="learning_about_brand_subtitle">Русский язык для детей</string>
+    <string name="learning_about_description">Тренажёр по русскому языку для учеников 1–4 классов.</string>
+    <string name="learning_about_consultant">Педагогический консультант</string>
+    <string name="learning_about_consultant_name">Швагерус Мария Александровна</string>
+    <string name="learning_about_consultant_role">Учитель начальных классов</string>
+    <string name="learning_about_consultant_contribution">Методические консультации по учебным заданиям.</string>
+    <string name="learning_about_development">Разработка</string>
+    <string name="learning_about_developer">GALYAMINSKY</string>
     <string name="learning_about_version">Версия %1$s</string>
     <string name="learning_close">Закрыть</string>
     <string name="legal_privacy">Политика конфиденциальности</string>

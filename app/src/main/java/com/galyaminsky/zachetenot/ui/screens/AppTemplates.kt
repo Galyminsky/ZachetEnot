@@ -102,7 +102,6 @@ internal fun SettingsTemplate(
     soundEnabled: Boolean,
     onSoundChanged: (Boolean) -> Unit,
     enabled: Boolean,
-    legalLinks: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -135,45 +134,17 @@ internal fun SettingsTemplate(
             }
             content()
         }
-        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.Space8)) {
-            Row(modifier = Modifier.fillMaxWidth().heightIn(min = 108.dp)
-                .enotSurface(color = Warm, radius = EnotRadius.Button,
-                    border = BorderStroke(width = Dimens.BorderWidth, color = Accent), shadows = EnotShadows.Subtle)
-                .padding(Dimens.Space16),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.Space4)) {
-                    Text(text = stringResource(R.string.figma_settings_offline), style = EnotTypography.Title, color = Primary)
-                    Text(text = stringResource(R.string.figma_settings_offline_note), style = EnotTypography.Body, color = TextPrimary)
-                }
-                Image(painter = painterResource(R.drawable.raccoon_levels), contentDescription = null,
-                    modifier = Modifier.size(80.dp, 73.dp), contentScale = ContentScale.Fit)
+        Row(modifier = Modifier.fillMaxWidth().heightIn(min = 108.dp)
+            .enotSurface(color = Warm, radius = EnotRadius.Button,
+                border = BorderStroke(width = Dimens.BorderWidth, color = Accent), shadows = EnotShadows.Subtle)
+            .padding(Dimens.Space16),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Dimens.Space4)) {
+                Text(text = stringResource(R.string.figma_settings_offline), style = EnotTypography.Title, color = Primary)
+                Text(text = stringResource(R.string.figma_settings_offline_note), style = EnotTypography.Body, color = TextPrimary)
             }
-            legalLinks()
+            Image(painter = painterResource(R.drawable.raccoon_levels), contentDescription = null,
+                modifier = Modifier.size(80.dp, 73.dp), contentScale = ContentScale.Fit)
         }
-    }
-}
-
-@Composable
-internal fun AboutTemplate(
-    title: String,
-    description: String,
-    subtitle: String,
-    close: String,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-    details: @Composable ColumnScope.() -> Unit,
-) {
-    DialogPanel(title = title, onDismiss = onClose, modifier = modifier, maxWidth = Dimens.DialogMaxWidth,
-        horizontalMargin = Dimens.Space24, footer = {
-        AppButton(text = close, onClick = onClose, modifier = Modifier.fillMaxWidth().padding(top = Dimens.Space12), textStyle = EnotTypography.CompactAction)
-    }) {
-        Text(text = title, style = EnotTypography.SectionTitle, color = TextPrimary,
-            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().semantics { heading() })
-        AppLogo(modifier = Modifier.align(Alignment.CenterHorizontally).size(120.dp), describe = true)
-        Text(text = subtitle, style = EnotTypography.Title, color = TextPrimary,
-            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        Text(text = description, style = EnotTypography.Body, color = TextSecondary,
-            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        details()
     }
 }

@@ -26,6 +26,7 @@ import com.galyaminsky.zachetenot.ui.StudyPage
 import com.galyaminsky.zachetenot.ui.components.*
 import com.galyaminsky.zachetenot.ui.screens.home.HomeScreen
 import com.galyaminsky.zachetenot.ui.screens.progress.ProgressScreen
+import com.galyaminsky.zachetenot.ui.screens.settings.AboutDialog
 import com.galyaminsky.zachetenot.ui.screens.settings.SettingsScreen
 import com.galyaminsky.zachetenot.ui.screens.status.StatusScreen
 import com.galyaminsky.zachetenot.ui.screens.topicselection.TopicSelectionScreen
@@ -237,16 +238,12 @@ private fun SettingsResetDonePreview() {
 
 @Preview(name = "О приложении · альбомный экран", widthDp = 720, heightDp = 320)
 @Preview(name = "О приложении · планшет", widthDp = 768, heightDp = 1024)
-@Preview(name = "О приложении", widthDp = 390, heightDp = 780)
+@Preview(name = "О приложении · 402 × 874", widthDp = 402, heightDp = 874, showSystemUi = true)
 @Preview(name = "О приложении · крупный текст", widthDp = 320, heightDp = 660, fontScale = 1.4f)
 @Composable
-private fun AboutTemplatePreview() {
+private fun AboutDialogPreview() {
     ZachetEnotTheme {
-        AboutTemplate(title = "О приложении", subtitle = "Офлайн-тренажёр русского языка для 1–4 классов",
-            description = "Выбирай темы и закрепляй то, что изучил в школе.",
-            close = "Закрыть", onClose = {}) {
-            Text(text = "Версия 1.0", style = EnotTypography.BodySmall, color = TextSecondary)
-        }
+        AboutDialog(onClose = {}, versionName = "1.0")
     }
 }
 

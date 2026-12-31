@@ -35,6 +35,7 @@ internal fun DialogPanel(
     footer: (@Composable () -> Unit)? = null,
     horizontalMargin: Dp = Dimens.Space16,
     verticalGap: Dp = Dimens.Space12,
+    contentPadding: PaddingValues? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shortWindow = with(LocalDensity.current) {
@@ -52,13 +53,15 @@ internal fun DialogPanel(
             .enotSurface(color = Surface, border = BorderStroke(width = Dimens.BorderWidth, color = Border), shadows = EnotShadows.Dialog)
             .semantics { paneTitle = title }
         if (footer == null || shortWindow) {
-            Column(modifier = surface.verticalScroll(rememberScrollState()).padding(Dimens.Space24),
+            Column(modifier = surface.verticalScroll(rememberScrollState())
+                .padding(contentPadding ?: PaddingValues(Dimens.Space24)),
                 verticalArrangement = Arrangement.spacedBy(verticalGap)) {
                 content()
                 footer?.invoke()
             }
         } else {
-            Column(modifier = surface.padding(horizontal = Dimens.Space24, vertical = Dimens.Space18)) {
+            Column(modifier = surface.padding(contentPadding ?:
+                PaddingValues(horizontal = Dimens.Space24, vertical = Dimens.Space18))) {
                 Column(modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(Dimens.Space8), content = content)
                 footer()
